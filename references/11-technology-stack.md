@@ -270,6 +270,28 @@
 
 > 注：tool search（工具检索）属于工具系统范畴，选型见 `references/03-phase-tools.md`；不在本技术栈表重复列项。
 
+### Harness 底座选择 (Harness Foundation)
+
+**何时读本节**：在写第一行代码之前，决定 Harness 是自己搭、基于模型厂商的 Agent SDK，还是基于通用 Agent 框架时，读本节。本节只给判断标准，不做排名；具体库的维护状态按本文的维护状态判据自行核实。
+
+| 路线 | 适合的情况 | 要放弃或注意的 |
+|---|---|---|
+| 自建 | 需求特殊，要对循环的每个 continue 站点与安全层有完全控制；团队有能力长期维护 | 所有组件都要自己实现并回归，Harness 债务（见 `references/16-harness-evolution.md`）全部由团队承担 |
+| 基于模型厂商的 Agent SDK | 主要使用单一厂商的模型，希望尽快用上与该模型配套的工具调用、流式等能力 | 与厂商耦合，换模型时可能要更换底座；SDK 的默认行为（权限、重试）不一定符合 `references/06-phase-permissions.md` 的保守默认 |
+| 基于通用框架 | 需要跨厂商的可移植性，或团队已有相关经验 | 框架抽象会隐藏循环细节；Verifier、权限、Budget 等约束型组件仍需按本 Skill 自行接入 |
+
+判断顺序（前一条不满足就不必看后一条）：
+
+1. **约束型组件能否接管**：权限（`references/06-phase-permissions.md`）、确定性验证（`references/04-phase-agent-loop.md`、`references/07-phase-production.md`）、Budget 必须能按本 Skill 的要求接入，或替换掉底座的默认实现。
+2. **循环是否可见可改**：能否在工具执行前后插入 Hook 与安全护栏，能否实现 8 个 continue 站点。
+3. **可观测性是否开放**：trace、指标、日志能否导出到你选定的后端（`references/14-observability.md`）。
+4. **可替换性**：模型、工具、传输是否被框架抽象锁定，迁移成本多大。
+
+| 维度 | Minimal | Professional | Enterprise |
+|---|---|---|---|
+| 底座选择 | 三条路线均可，以最快跑通为准 | 先按上述四条核对 SDK 或框架，不满足再自建 | 底座须满足全部四条，并支持独立 Evaluator、审计与预算控制；不满足时自建或深度定制 |
+| 约束型组件 | 权限与验证的最小实现不能省 | 逐项核对底座自带的权限、重试默认值，不符即替换 | 同左，并对照 06 的保守默认逐项留档 |
+
 ---
 
 ## 决策规则 (Decision Rules)

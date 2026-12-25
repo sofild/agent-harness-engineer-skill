@@ -40,7 +40,7 @@ Agent不应该拥有它不需要的权限。凭证（API Key、Token、密码）
 │  文件系统隔离 + 网络隔离 + 进程隔离                   │
 ├─────────────────────────────────────────────────────┤
 │  Layer 3: Hook System                               │
-│  26个事件 × 4种类型：PreToolUse/PostToolUse/         │
+│  26个事件 × 5种类型：PreToolUse/PostToolUse/         │
 │  UserPromptSubmit/Stop/SessionStart                 │
 ├─────────────────────────────────────────────────────┤
 │  Layer 2: AI Classifier                             │
@@ -88,9 +88,9 @@ Agent不应该拥有它不需要的权限。凭证（API Key、Token、密码）
 
 ### Layer 3：Hook系统（Hook System）
 
-Hook是Agent生命周期的可编程拦截点。系统设计为26个事件 × 4种类型：
+Hook是Agent生命周期的可编程拦截点。系统设计为多类事件，按类型分为以下几种：
 
-**4种事件类型：**
+**事件类型：**
 
 | 类型 | 触发时机 | 典型用途 |
 |------|----------|----------|
@@ -155,11 +155,11 @@ Hook之间独立运行，一个Hook抛出异常不影响其他Hook执行。Hook�
 ### PermissionManager（抽象管理器）
 
 - `check_permission(tool_name, tool_input, session_context) -> PermissionDecision`  
-  遍历规则层级0-6，返回最早命中的决策。决策对象包含`action`、`matched_rule`、`reason`。
+  遍历规则层级1-7，遍历不短路，完整记录决策链；最终决策取优先级最高的命中（deny优先）。决策对象包含`action`、`matched_rule`、`reason`。
 - `add_rule(pattern, action, level, scope) -> None`  
-  仅允许在settings规则层级（level 1-3）添加。level 0和6被硬编码保护。
+  仅允许在settings规则层级（level 2-3）添加。level 1（硬编码deny）和level 7（默认回退）被硬编码保护；level 4-6是Hook与分类器层级，不可通过本方法添加规则。
 - `remove_rule(pattern) -> None`  
-  仅允许移除level 1-3的规则。level 6不可移除。
+  仅允许移除level 2-3的规则。level 1和7不可移除。
 - `get_effective_rules() -> List[PermissionRule]`  
   返回当前生效的完整规则集，含硬编码规则和用户规则。
 - 不可变量检查：每次`check_permission`调用前断言deny > hook allow。
@@ -363,6 +363,41 @@ Enterprise：
 
 ---
 
+## 减少审批打断与 Agent 身份
+
+**何时读本节**：当用户因为反复点击"允许"而开始不看提示就放行，或者你需要回答"Agent 用谁的身份行动、出事后审计日志能否对应到具体 Agent"时，读本节。本节不新增安全层，只在上文 Layer 1–6 的框架内补两条工程约束。
+
+### 减少审批打断
+
+默认每个可能改动系统的操作都请求确认，这个默认是安全的，不要改。问题出在连续批准之后：用户批准多次后就不再认真看提示，只是点击通过——此时审批不再起保护作用，只剩下打断。
+
+减少打断的判断顺序（顺序不可颠倒）：
+
+1. **能用沙箱隔离的优先用沙箱**（Layer 4）。隔离后操作无法触及用户真正关心的资源，就不必逐次确认。
+2. **固定的安全操作加入允许清单**（Layer 1 的 settings 规则）。已知的只读或低风险操作写进允许规则，不再弹窗。
+3. **其余交给独立的分类器**（上文 Layer 2）。允许清单覆盖不到的操作由分类器判断，低风险自动放行，其余回到确认。
+4. **高风险操作必须人工确认**。删除数据、对外发送、修改配置、访问凭证之类的操作不交给分类器放行。
+
+分类器的规则不变，与上文「Layer 2：AI分类器」一致，此处只重申：不能否决 deny 规则；结果为"不确定"（`unknown`）时不放行；每次决策写审计日志。
+
+### Agent 身份
+
+这是原则三「最小权限 + 凭证外置」在身份上的延伸；凭证如何注入由上文 `SandboxManager.credentials_request` 定义，此处不重复。
+
+- Agent 用自己的身份和凭证行动，不直接持有用户的完整权限。用户授权 Agent 做什么，Agent 就只拿到对应的权限。
+- 每个 Agent、每个会话的凭证可以单独撤销。撤销一个会话的凭证不影响其他会话，也不需要更换用户自己的凭证。
+- 审计日志能对应到具体的 Agent 身份。Layer 5 的每条记录除 `session_id` 外还应带上 Agent 身份，事后可以回答"是哪个 Agent、代表谁做了这件事"。
+
+### 三档差异表
+
+| 维度 | Minimal | Professional | Enterprise |
+|------|---------|--------------|------------|
+| 减少审批的方式 | 仅沙箱（命令黑名单），其余逐次确认；无允许清单、无分类器 | 沙箱 + 允许清单 + Layer 2 分类器处理剩余操作 | 同 Professional，另加允许清单按团队统一下发、分类器决策定期抽检 |
+| Agent 身份 | 沿用当前用户身份，无独立凭证 | Agent 使用独立的服务凭证，按 Agent 撤销 | 每个 Agent、每个会话独立凭证，可单独撤销；审计日志按 Agent 身份检索并导出到 SIEM |
+| 高风险操作 | 人工确认 | 人工确认 | 人工确认，并要求审批人具备相应权限 |
+
+---
+
 ## AI构建提示
 
 构建本Phase时，AI不应直接复制代码，而应根据以下提示自行实现：
@@ -435,6 +470,12 @@ Enterprise：
 - [ ] MCP第三方工具默认`always_ask`
 - [ ] `settings.json` 和 `.claude/`目录Agent不可写
 - [ ] deny > settings rules > hook allow 不可变量在所有代码路径成立
+- [ ] 能用沙箱隔离的操作已隔离，固定的安全操作已加入允许清单，只有其余操作才请求确认
+- [ ] 分类器不否决 deny 规则，结果为"不确定"时不放行，每次决策写审计日志
+- [ ] 高风险操作仍需人工确认，未被允许清单或分类器放行
+- [ ] Agent 使用自己的身份与凭证，不直接持有用户的完整权限
+- [ ] 每个 Agent、每个会话的凭证可单独撤销
+- [ ] 审计日志能对应到具体的 Agent 身份
 
 ---
 
@@ -529,29 +570,37 @@ class SafetyGuardLoop:
     """
 
     def __init__(self):
-        self.pre_rules: List[SafetyRule] = []   # 行动前规则列表
-        self.post_rules: List[SafetyRule] = []  # 行动后规则列表
-        self.safety_log: List[Dict] = []        # 安全事件日志
+        """
+        初始化行动前规则列表、行动后规则列表与安全事件日志。
+        AI构建提示: 规则列表按「预置规则集」组织；安全事件日志只追加，Agent 无写权限。
+        """
+        raise NotImplementedError("AI: 初始化 pre_rules / post_rules / safety_log，并与 Layer 5 审计日志对接")
 
     async def pre_action_check(self, action: Dict, agent_state: Dict) -> SafetyVerdict:
-        """行动前安全检查循环：遍历所有 pre_rules，任一 BLOCK 则阻断"""
-        for rule in self.pre_rules:
-            verdict = await rule.check_fn(action, agent_state)
-            if verdict == SafetyVerdict.BLOCK:
-                return SafetyVerdict.BLOCK
-            if verdict == SafetyVerdict.REQUIRE_REPLAN:
-                return SafetyVerdict.REQUIRE_REPLAN
-        return SafetyVerdict.ALLOW
+        """
+        行动前安全检查循环：遍历所有 pre_rules，任一 BLOCK 则阻断。
+
+        Args:
+            action: 待执行的行动（工具名 + 参数）
+            agent_state: 当前 Agent 状态（含 Budget 用量）
+
+        Returns:
+            ALLOW / BLOCK / REQUIRE_REPLAN
+        """
+        raise NotImplementedError("AI: 按优先级遍历 pre_rules，BLOCK 与 REQUIRE_REPLAN 的取值规则不得削弱 deny 优先")
 
     async def post_action_audit(self, action: Dict, output: str) -> SafetyVerdict:
-        """行动后审计循环：遍历所有 post_rules，REDACT 自动脱敏"""
-        for rule in self.post_rules:
-            verdict = await rule.check_fn(output)
-            if verdict == SafetyVerdict.BLOCK:
-                return SafetyVerdict.BLOCK
-            if verdict == SafetyVerdict.REDACT:
-                output = await self._redact(output, rule.name)
-        return SafetyVerdict.ALLOW
+        """
+        行动后审计循环：遍历所有 post_rules，REDACT 自动脱敏。
+
+        Args:
+            action: 已执行的行动
+            output: 行动输出原文
+
+        Returns:
+            ALLOW / BLOCK / REDACT
+        """
+        raise NotImplementedError("AI: 遍历 post_rules，命中敏感信息时脱敏并记录安全事件日志")
 ```
 
 ## 预置规则集
@@ -587,9 +636,11 @@ class SafetyGuardLoop:
 | Post-Action: `no_secrets` / `pii_detection` / `compliance` | Layer 5 审计日志 | 行动后扫描并写入审计，命中则 REDACT/BLOCK |
 | 整个子循环 | 跨 Layer 1 ↔ Layer 5 的检查点 | 不是新层，而是挂在主循环每个行动前后的检查点 |
 
-**与 Layer 2（AI 分类器）的差异**：Layer 2 是静态规则链（"这个操作能否执行"），安全护栏子循环是动态上下文感知（"在当前状态下，这个操作是否安全"），二者都挂在 Layer 1 的不可变量之下，不另立层号。
+**与 Layer 1 规则链、Layer 2（AI 分类器）的差异**：Layer 1 的规则链是静态判断（"这个操作能否执行"），Layer 2 是 AI 分类器；安全护栏子循环是动态上下文感知（"在当前状态下，这个操作是否安全"），三者都挂在 Layer 1 的不可变量之下，不另立层号。
 
 **A3 联动（安全默认值，保守方向）**：安全护栏 / Hook 超时**默认降级为 DENY**（或升级为人工审批），不得 ALLOW，以守住 Layer 1 硬编码 deny 不可被绕过的铁律。permission deny（含 Layer 1 硬编码拒绝与 settings deny）属于不可自动恢复错误，**不进入 REPLAN 的可自动重试集合**；错误分类权威定义见 `references/08-core-concepts.md`。
+
+**超时处理的边界（与 `references/14-observability.md` 的分工）**：人工审批类断点超时可以放行，该规则只在 `references/14-observability.md` 定义，本文不重复。安全护栏子循环和 Hook 的超时**一律按拒绝处理**（即上方 A3 联动的默认 DENY），不套用 14 的放行规则。两者不可混用：实现时先分清超时的是"等待人工审批的断点"还是"安全护栏 / Hook 自身的检查"，再选择对应策略。
 
 ## 规模适配
 
@@ -616,7 +667,7 @@ Enterprise 级别：
   5. 安全事件日志定期写入 WAL，支持审计回溯
 
 关键约束：
-  □ 安全护栏检查（含 Hook 拦截）不得阻塞主循环超过 50ms——**超时默认降级为 DENY（或升级为人工审批），不得 ALLOW**，以守住 Layer 1 硬编码 deny 不可被绕过（见上方「A3 联动」）
+  □ 安全护栏检查（含 Hook 拦截）不得阻塞主循环超过 50ms——**超时默认降级为 DENY（或升级为人工审批），不得 ALLOW**，以守住 Layer 1 硬编码 deny 不可被绕过（见上方「A3 联动」；与人工审批断点超时放行的边界见上方「超时处理的边界」）
   □ 敏感信息扫描使用正则匹配，不调用 LLM（避免 Token 开销）
   □ BLOCK 判定必须记录完整的审计日志（action / rule / verdict / timestamp）
   □ 安全规则支持热更新（从配置中心加载，不重启 Agent）

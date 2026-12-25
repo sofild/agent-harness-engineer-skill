@@ -67,7 +67,7 @@ CLI参数 > Feature Flag > Policy规则 > Managed配置 > Local覆盖 > Project�
 
 ### Principle 5: Progressive Disclosure — 能力的按需加载
 
-Agent Skills 已成为开放标准：**2025-12-18 发布于 agentskills.io**，现由 **Linux Foundation 的 Agentic AI Foundation** 治理，约 **40 个产品**支持（Claude Code、Codex、Cursor 2.4、Gemini CLI、GitHub Copilot、VS Code、Goose、OpenCode 等）。
+Agent Skills 已成为开放标准：**2025-12-18 发布于 agentskills.io**，现由 **Linux Foundation 的 Agentic AI Foundation** 治理。支持该标准的产品数量随时间变化，见仓库根 AGENTS.md 的时效性事实登记表。
 
 其**核心架构契约是渐进式披露（progressive disclosure）**：携带一整个技能库几乎不消耗上下文，因为系统只在判定相关时才读正文。这正是本项目生成的 Agent 应当内建 skills 机制的理由——让能力可插拔、可扩展，却不让每个 skill 常驻上下文。三个层级：
 
@@ -146,7 +146,7 @@ Agent Skills 已成为开放标准：**2025-12-18 发布于 agentskills.io**，�
 
 ### 技术依据：Agent Skills 已成为开放标准
 
-- Agent Skills 规范于 **2025-12-18 发布于 agentskills.io**，现由 **Linux Foundation 的 Agentic AI Foundation** 治理，约 **40 个产品**支持（Claude Code、Codex、Cursor 2.4、Gemini CLI、GitHub Copilot、VS Code、Goose、OpenCode 等）。
+- Agent Skills 规范于 **2025-12-18 发布于 agentskills.io**，现由 **Linux Foundation 的 Agentic AI Foundation** 治理。支持该标准的产品数量随时间变化，见仓库根 AGENTS.md 的时效性事实登记表。
 - 规范**只要求两个 frontmatter 字段**：`name` 与 `description`；且 `description` 是触发匹配（命中）的**唯一依据**。
 - **渐进式披露是核心架构契约**：携带一整个技能库几乎不花上下文，因为系统只在判定相关时才读正文。这正是本项目生成的 Agent 内建 skills 机制的理由——能力可插拔、可扩展，却不让每个 skill 常驻上下文。
 - **AGENTS.md 与 skill 互补**：AGENTS.md 是"给 Agent 的 README"（仓库级持久指令，6 万+ 仓库在用），它可以告诉 Agent "该去找哪个 skill"。
@@ -248,12 +248,21 @@ skills/
 
 ```yaml
 ---
-name: code-review          # 1-64 字符；仅 [a-z0-9-]；必须与父目录同名
-description: >             # 1-1024 字符；必须同时说清"做什么"与"何时用"
+name: code-review          # 必填。1-64 字符；仅 [a-z0-9-]；必须与父目录同名
+description: >             # 必填。上限 1024 字符；必须同时说清"做什么"与"何时用"
   对 Git 改动做结构化代码评审，发现安全与风格问题。
   当用户提交 PR、要求 review 代码、或 CI 触发评审时使用。
+license: Apache-2.0         # 可选。许可证标识
+compatibility: >            # 可选。上限 500 字符；环境要求（多数 skill 不需要）
+  需要 Git 2.30+ 及可访问仓库的 CI 运行器。
+metadata:                   # 可选。字符串键到字符串值的映射
+  author: example-team
+allowed-tools:              # 可选。允许该 skill 调用的工具
+  - Bash(git diff:*)
 ---
 ```
+
+> 字段清单核实于 2026-12-25，依据二手资料，未读规范原文。
 
 **正文规模约束**：建议单 skill 正文 ≤ 500 行 / ~5000 token，超出请拆 skill 或下沉到 `references/`。
 

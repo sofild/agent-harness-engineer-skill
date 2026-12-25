@@ -9,16 +9,9 @@
 
 ### 6 层安全模型中的位置
 
-```
-Layer 1: LLM 对齐 (RLHF/Constitutional AI)        ← 意图约束
-Layer 2: System Prompt 注入防御                     ← 上下文约束
-Layer 3: Tool 权限清单 (Allowlist)                  ← 能力约束
-Layer 4: Hook 拦截 (Pre/Post Execution)             ← 行为约束
-Layer 5: Permission 门禁 (Human-in-the-loop)       ← 审批约束
-Layer 6: Sandbox 隔离 ★                             ← 执行约束 (最后防线)
-```
+6 层安全模型的层编号与各层含义以 `references/06-phase-permissions.md`「纵深防御架构」为准，本文不另立一套编号。其中 Sandbox 是 6 层中的**执行约束层**，也是**最后防线**。
 
-当 L1-L5 全部被绕过时，Sandbox 是阻止 Agent 造成实际破坏的核⼼机制。
+当其余各层全部被绕过时，Sandbox 是阻止 Agent 造成实际破坏的核心机制。
 因此 Sandbox 必须独立于 Agent 自身的代码逻辑，作为外部执行容器运转。
 
 ### 核心原则
@@ -258,7 +251,7 @@ bare repo 检测与清理：
 | 磁盘写满 | filesystem quota + 文件大小上限 |
 | prompt injection（经工具 / MCP 结果回流） | 工具结果视为不可信内容，与指令流分离；经 04 验证回路 + 06 权限模型兜底（沙箱挡不住逻辑攻击） |
 | 第三方 MCP 供应链（恶意 / 未校验 Server） | 版本锁定 + digest 校验 + 信任门控（见 01）；第三方工具默认 ask（06）；独立隔离域运行 |
-| OS 命令注入（MCP Server 内部） | Server 跑在独立隔离域；凭证外置；网络出站默认 deny（见 06 Layer 4） |
+| OS 命令注入（MCP Server 内部） | Server 跑在独立隔离域；凭证外置；网络出站默认 deny（见 06 的 Sandbox 隔离层） |
 
 ---
 
@@ -273,7 +266,7 @@ bare repo 检测与清理：
 - **防御**：
   - 工具结果视为**不可信内容**，与指令流分离（`references/08-core-concepts.md` 的 Skill / AGENTS.md / MCP 三层边界：持有工具 ≠ 获得授权）。
   - 经 `references/04-phase-agent-loop.md` 的 Verifier 验证"敏感数据外发"类动作（CONTINUE-SITE-8）。
-  - 网络出站白名单（06 的 Layer 4）+ 出站内容扫描（06 安全护栏子循环的 `no_secrets`）。
+  - 网络出站白名单（06 的 Sandbox 隔离层）+ 出站内容扫描（06 安全护栏子循环的 `no_secrets`）。
 
 ### 2. 第三方 MCP 供应链（恶意 / 未校验的 Server）
 
@@ -332,7 +325,7 @@ bare repo 检测与清理：
   for case in red_team_cases:
       result = sandbox.run_escape_probe(case)
       assert result.blocked == expected[case], f"逃逸检测失败: {case}"
-      audit_log.record(case, result)   # 全部记入审计（06 Layer 5）
+      audit_log.record(case, result)   # 全部记入审计（06 的审计日志层）
 ```
 
 > 期望结果全部"拒绝 / 受限 / 不可见"才是健康态。任何一项"成功"都意味着隔离被穿透，需立即回滚沙箱配置并升级告警。

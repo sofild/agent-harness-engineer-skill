@@ -595,28 +595,19 @@ Session WAL（Write-Ahead Log）是会话的持久化事件日志，采用追加
 ## 设计原理
 
 - **追加仅写**：每行一个JSON事件，尾部追加，O(1)写入
-- **幂等可回放**：每个事件有唯一 `seq_id`，重放时跳过已处理的序列号
-- **崩溃安全**：每个事件写入后 fsync，保证磁盘持久化
+- **幂等可回放**：每个事件有唯一标识（字段见 13），重放时跳过已处理的事件
+- **崩溃安全**：每个事件写入后 flush；工具执行、文件写入等会触发外部副作用的调用开始前先把相关事件 fsync，写检查点时 fsync，保证崩溃恢复后不重复执行（落盘策略以 `references/13-long-running-session.md`「WAL 落盘策略」为准）
 - **定时checkpoint**：每N个事件后创建快照行，减少重放启动时间
 
-## 5种事件类型
+## 事件类型
 
-| 类型 | 字段 | 含义 |
-|------|------|------|
-| `USER_INPUT` | `{seq_id, content, timestamp}` | 用户发送消息 |
-| `TOOL_CALL` | `{seq_id, tool_name, params_hash, timestamp}` | Agent调用工具（不记录完整参数，仅hash） |
-| `TOOL_RESULT` | `{seq_id, tool_name, result_tokens, success, error?, duration_ms, timestamp}` | 工具执行结果摘要 |
-| `COMPRESSION` | `{seq_id, level, input_tokens, output_tokens, duration_ms, timestamp}` | 压缩事件 |
-| `CHECKPOINT` | `{seq_id, messages_tokens, memory_size, pending_tasks[], timestamp}` | 会话快照 |
+事件类型与 JSONL 字段以 `references/13-long-running-session.md` 为准，本文不另立一套 Schema。下文用到的三类事件在该文件中的对应关系：`USER_INPUT` / `TOOL_CALL` / `TOOL_RESULT` 对应其 `user_message` / `tool_use` / `tool_result`；压缩事件 `COMPRESSION` 对应其 `compact_event`（另见下文 CompactionLedger 台账）；会话快照 `CHECKPOINT` 对应其 `checkpoint`。
 
-### 事件格式示例
+示意（仅两行，完整字段见 13）：
 
 ```jsonl
-{"seq":1,"type":"USER_INPUT","content_hash":"a1b2c3","timestamp":"2026-05-20T10:00:00Z"}
-{"seq":2,"type":"TOOL_CALL","tool":"read_file","params_hash":"d4e5f6","timestamp":"2026-05-20T10:00:01Z"}
-{"seq":3,"type":"TOOL_RESULT","tool":"read_file","result_tokens":1200,"success":true,"duration_ms":45,"timestamp":"2026-05-20T10:00:01Z"}
-{"seq":4,"type":"CHECKPOINT","messages_tokens":45200,"memory_size":12,"pending_tasks":["fix_bug_1"],"timestamp":"2026-05-20T10:05:00Z"}
-{"seq":5,"type":"COMPRESSION","level":1,"input_tokens":98000,"output_tokens":65000,"duration_ms":2,"timestamp":"2026-05-20T10:10:00Z"}
+{"type":"compact_event","timestamp":"2026-05-20T10:10:00Z","uuid":"a1b2...","level":1,"input_tokens":98000,"output_tokens":65000,"duration_ms":2}
+{"type":"checkpoint","timestamp":"2026-05-20T10:05:00Z","uuid":"c3d4...","messages_tokens":45200,"memory_size":12,"pending_tasks":["fix_bug_1"]}
 ```
 
 ## 重放/恢复机制
@@ -680,7 +671,9 @@ BUILD INSTRUCTIONS FOR AI:
    auto-dream 必须在后台线程/协程中执行，不得阻塞主Agent循环。
 
 4. SessionWAL 写入路径必须使用 append-only 文件打开模式（'a'）。
-   每个事件写入后调用 flush()（非 fsync，仅在checkpoint时 fsync）。
+   每个事件写入后调用 flush()（不是每个事件都 fsync）；
+   在工具执行、文件写入等会触发外部副作用的调用开始前，以及写 checkpoint 时，必须先 fsync
+   （落盘策略以 references/13-long-running-session.md「WAL 落盘策略」为准）。
    WAL文件按 session_id 命名：wal_{session_id}.jsonl
 
 5. 恢复机制的关键：compaction 后必须立即在 WAL 中写 CHECKPOINT 事件，
@@ -694,7 +687,9 @@ BUILD INSTRUCTIONS FOR AI:
 7. hasAttemptedReactiveCompact 标志：
    - 初始化为 false
    - 任何一次 compaction 调用后设为 true
-   - 仅在成功处理LLM响应后重置为 false
+   - 同一次溢出事件内不重置（否则会出现 压缩→仍然太长→报错→再压缩 的无限循环）
+   - 只有上下文已降到压缩阈值以下（04 中即 aggressive_snip 成功之后），或会话重置后，才清零
+     （重置时机以 references/04-phase-agent-loop.md 为准）
    - 如果 compaction 后立刻再次触发 compact（错误恢复循环），
      检测到 flag=true 时跳过压缩，返回错误让上层决定降级或放弃
 ```
@@ -719,7 +714,7 @@ Mask 偶尔遮蔽超长 read_file 输出，其余上下文完全足够。
 ## Professional 配置
 
 适用于：日常开发、中等复杂度项目、多文件编辑。
-- 压缩：完整四级管道 **Mask→Snip→Collapse→Autocompact**，触发阈值 0.65；Mask 按工具 `outputProfile`（read_file≈8000、bash≈2000），Snip 阈值=20 条，Collapse 窗口=15 条。
+- 压缩：完整四级管道 **Mask→Snip→Collapse→Autocompact**，触发阈值 0.65；Mask 按工具 `outputProfile`（read_file≈8000、bash≈2000），Snip 阈值=20 条，Collapse 阈值=20 条（触发条件见上文 Collapse 一节）。
 - 记忆：文件级。四分类 + scratchpad 存储为独立 JSON 文件，auto-dream 仅触发条件 B（session 结束）。
 - WAL：JSONL 文件，每 100 事件 checkpoint 一次；压缩同时写 CompactionLedger。
 - Token计数：使用 tiktoken 精确计数。

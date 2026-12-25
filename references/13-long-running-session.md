@@ -73,6 +73,15 @@ WAL 模式:  Event log → 重放 → 构建 State
 | `tool_result` | `{timestamp, uuid, success, output/error, tool_use_uuid}` | 工具执行结果 |
 | `turn_start` | `{timestamp, uuid, turn_number, reason}` | turn 开始标记 |
 | `turn_end` | `{timestamp, uuid, turn_number, reason, token_summary}` | turn 结束标记 |
+| `compact_event` | `{timestamp, uuid, level, input_tokens, output_tokens, duration_ms, summary_anchor_uuid}` | 压缩事件：记录发生了哪一级压缩、压缩前后 token 数与耗时；`summary_anchor_uuid` 指向压缩后的摘要锚点（05 中原称 `COMPRESSION`，08 中原称 `compact_event`） |
+| `checkpoint` | `{timestamp, uuid, messages_tokens, memory_size, pending_tasks[], checkpoint_id?, step_number?}` | 会话快照：压缩后立即写入，耐久执行检查点额外带 `checkpoint_id` 与 `step_number`（05 中原称 `CHECKPOINT`） |
+| `error_event` | `{timestamp, uuid, error_kind, message, recovery_path}` | 错误记录，含恢复路径；`error_kind` 取值见 `references/08-core-concepts.md` |
+| `plan_generated` | `{timestamp, uuid, steps_count, plan_json}` | 双层循环生成执行计划（04） |
+| `safety_check` | `{timestamp, uuid, phase, verdict, rule}` | 安全护栏检查结果，`phase` 取 pre / post（04） |
+| `breakpoint` | `{timestamp, uuid, condition, action}` | 动态断点触发（04） |
+| `config_reload` | `{timestamp, uuid, old_config_hash, new_config_hash}` | 热修改配置（04） |
+
+> 上表是事件类型与字段的**单一事实源**：`references/04-phase-agent-loop.md`、`references/05-phase-context.md`、`references/08-core-concepts.md` 的事件 Schema 均引用本表，不再各自定义字段名。各事件的唯一标识统一为 `uuid`（重放时以它去重、跳过已处理事件）。可选字段以 `?` 结尾。
 
 其中 `reason` 字段枚举值：
 - `complete`：正常完成
@@ -146,6 +155,28 @@ WAL 模式:  Event log → 重放 → 构建 State
 | **jq 可查询** | ✅ `jq 'select(.type=="tool_use")'` | ❌ | 需 SQL |
 | **版本兼容** | ✅ 向前兼容 | 需版本协商 | Schema 迁移 |
 | **存储效率** | 中等 | 高 | 高 |
+
+---
+
+## WAL 落盘策略
+
+**何时读本节**：实现 WAL 写入路径、决定何时 `flush` / 何时 `fsync`，或排查"崩溃恢复后工具被重复执行"时读。
+
+本节是 WAL 落盘（flush / fsync）时机与三档差异的**单一事实源**；`references/04-phase-agent-loop.md` 与 `references/05-phase-context.md` 中的落盘表述均引用本节。
+
+**规则：**
+
+1. **每个事件写入后必须 `flush`**：保证事件离开进程缓冲区、完整落到文件，崩溃时不丢半行或未写出的行。
+2. **凡是会触发外部副作用的调用（工具执行、文件写入）开始之前，必须先把相关事件 `fsync`**：确保"即将执行"的意图已落盘。否则进程在副作用发生后、事件落盘前崩溃，恢复时会因日志里没有这次调用而重复执行。
+3. **写检查点（checkpoint）时 `fsync`**：检查点是恢复的起点，必须保证它已在磁盘上。
+
+**落盘策略三档差异表：**
+
+| 规模 | 落盘策略 |
+|---|---|
+| **Minimal** | 不使用 WAL（事件仅在内存中，进程退出即丢失） |
+| **Professional** | 每事件 `flush` + 工具执行前与写检查点时 `fsync` |
+| **Enterprise** | 每事件 `fsync`，或批量提交（一组事件一次 `fsync`），按吞吐需求选择 |
 
 ---
 

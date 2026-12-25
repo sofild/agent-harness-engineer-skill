@@ -100,19 +100,18 @@ Session 日志的设计理念直接借鉴数据库 Write-Ahead Log（WAL）和 g
 ┌──────────────────────────────────────────────────────────────┐
 │  Session Log (JSONL, append-only)                            │
 ├──────────────────────────────────────────────────────────────┤
-│  {"event":"turn_start","ts":"T0"}                            │
-│  {"event":"user_message","ts":"T1","content":"帮我重构模块A"} │
-│  {"event":"assistant_text","ts":"T2","content":"好的，我..."} │
-│  {"event":"tool_use","ts":"T3","tool":"read","args":{...}}   │
-│  {"event":"tool_result","ts":"T4","content":"..."}           │
-│  {"event":"turn_end","ts":"T5"}                              │
+│  {"type":"turn_start","timestamp":"T0","uuid":"..."}              │
+│  {"type":"user_message","timestamp":"T1","content":"帮我重构模块A"} │
+│  ...（字段名仅示意，以下文引用的 13 为准）                        │
+│  ─── 不可逆边界：以上事件永不修改 ───                         │
+│  {"type":"turn_end","timestamp":"T5","uuid":"..."}              │
 │  ─── 不可逆边界：以上事件永不修改 ───                         │
 │  {"event":"turn_start","ts":"T6"}                            │
 │  ...                                                         │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-任何时刻，完整对话状态可以通过**从头回放** Session 日志重建。这带来了三个关键能力：
+> Session 的事件类型与 JSONL 字段（`type` / `timestamp` / `uuid` 及各事件的必填字段）以 `references/13-long-running-session.md` 为准；原列于此的 `compact_event`（压缩标记，压缩后的摘要锚点）与 `error_event`（错误记录，含恢复路径）已并入该文件的事件 Schema，本文不另立一套字段名。
 
 1. **崩溃恢复**：Harness 崩溃后，重新加载 Session 日志，从最后 `turn_end` 之后继续执行——无状态丢失。
 2. **审计追踪**：每次权限检查、每个工具调用、每轮 LLM 交互都被记录，不可篡改。
@@ -448,7 +447,7 @@ class ToolSpec:
 
 ---
 
-## 十一大设计哲学
+## 十二大设计哲学
 
 1. **Async Generator 流式架构**: 不是返回最终结果，而是 yield 每一个中间事件。上层消费方可以选择性订阅。
 2. **通过 Continue 站点实现状态机**: `while(true)` + **8 个** continue 站点，每个站点是错误恢复的锚点（第 8 个是验证失败，见 `references/04-phase-agent-loop.md`）。
@@ -461,6 +460,7 @@ class ToolSpec:
 9. **隔离的子 Agent 上下文**: 子 Agent 从空白消息列表开始，完成后只返回摘要——Token 节省 96%。
 10. **可逆性优先**: 文件编辑通过 Edit（替换字符串），不是 Write（覆盖）—— git diff 友好。
 11. **工具少而精，代码执行优于多次工具调用**: 与其编排一串细粒度工具调用，不如把逻辑封装成一次代码执行（如脚本/函数求值），减少往返与出错面。与 `references/03-phase-tools.md` 的 B2 改造联动。
+12. **模型升级后做减法**: 新模型上线后，重新检验为旧模型添加的补偿（提示里的操作步骤、重试与路由）是否还需要，有净收益才撤除；权限、验证、审计、预算始终留在模型外部。流程见 `references/16-harness-evolution.md`。
 
 ---
 

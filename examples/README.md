@@ -26,7 +26,7 @@ v4 的处理：**把它移出 `templates/`，改名 `examples/`，并全面骨�
 
 ```
 src/agent/         核心循环、会话（WAL）、上下文压缩、记忆
-src/llm/           客户端抽象、工厂、供应商适配、ModelRouter
+src/llm/           客户端抽象、工厂、供应商适配
 src/tools/         工具注册表、文件工具、网络工具
 src/permissions/   权限模型、Hook 系统、沙箱
 src/utils/         结构化日志、错误分类

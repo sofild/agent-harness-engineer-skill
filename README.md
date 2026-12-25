@@ -10,29 +10,30 @@
 <p align="center">
   <a href="https://github.com/nicepkg/agent-harness-engineer/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="License" /></a>
   <a href="https://github.com/nicepkg/agent-harness-engineer/stargazers"><img src="https://img.shields.io/github/stars/nicepkg/agent-harness-engineer?style=flat&color=yellow" alt="Stars" /></a>
-  <a href="#"><img src="https://img.shields.io/badge/version-v4.0.0-brightgreen.svg" alt="Version" /></a>
+  <a href="#"><img src="https://img.shields.io/badge/version-v5.0.0-brightgreen.svg" alt="Version" /></a>
   <a href="https://agentskills.io"><img src="https://img.shields.io/badge/Agent%20Skills-open%20standard-blueviolet.svg" alt="Agent Skills" /></a>
   <a href="README_ZH.md"><img src="https://img.shields.io/badge/中文文档-简体中文-red.svg" alt="Chinese Doc" /></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/changelog-v4-orange.svg" alt="Changelog" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/changelog-v5-orange.svg" alt="Changelog" /></a>
 </p>
 
 ---
 
-## What's New in v4
+## What's New in v5
 
-v4 closes four structural gaps and reverses two outdated paradigms:
+v5 absorbs the practices published since v4, corrects facts that went stale, and resolves contradictions between documents:
 
-| Area | v4 Adds |
-|------|---------|
-| 🧪 **Evaluation** | New **Phase 8**: 3-layer metrics, trace assertions, judge calibration (85% gate), `pass^k`, CI regression gates |
-| ✅ **Verification Loop** | `CONTINUE-SITE-8` (verification failure) + Verifier contract — wrap probabilistic intelligence in deterministic checks |
-| 💰 **Budget Control** | `Budget` / `BudgetPolicy`, 4-step degradation chain, `ModelRouter` (cheap vs. strong per step) |
-| 🔁 **Long-Running** | Handoff files, `feature_list.json`, Initializer/Coding dual-role, 5-step session ritual |
-| 🔄 **Compression Fixed** | **Mask-first** pipeline, trigger threshold 85% → **60-70%**, compaction ledger |
-| 🔧 **Tools Reversed** | From "more tools = better" to **few, strong tools + code execution** (−98.7% tokens in the canonical case) |
-| 🩺 **Quality Observability** | 8 quality metrics, production sampling & drift alerts, redaction whitelist |
+| Area | v5 Adds / Changes |
+|------|-------------------|
+| 🔁 **Harness Evolution** | New operations chapter (`references/16`): capability-bearing vs. constraint-bearing scaffolding, scaffolding-removal audit, model-upgrade regression flow |
+| 🧪 **Evaluation** | Grade the outcome in the environment before the transcript; capability vs. regression suites; three grader types; conversational-agent evaluation with a user simulator |
+| 👥 **Peer Agent Teams** | New multi-agent topology: independent sessions on a shared codebase, task locks, and where parallel agents stop helping |
+| 📝 **Feedback for Models** | Verifier output designed for a model reader: few-line summaries, greppable errors, time and budget hints |
+| 🔐 **Fewer Approval Prompts** | Sandbox → allowlist → classifier → human confirmation; agent identity |
+| 🧭 **Harness Foundation** | Build from scratch, vendor Agent SDK, or general framework — decision criteria |
+| 📡 **MCP 2026-07-28** | Stateless core, `server/discover`, MRTR, Tasks extension, deprecated features |
+| 🩹 **Consistency** | 17 internal contradictions resolved; dated facts now tracked in a registry in `AGENTS.md` |
 
-See [CHANGELOG.md](CHANGELOG.md) for the full list including **breaking changes** (`13` file renamed, `project-scaffold` → `examples/`, MCP transport now **Streamable HTTP**).
+No breaking changes: files are only added, none renamed. v4's highlights — evaluation (Phase 8), deterministic verification, budget control, long-running handoff, mask-first compression, few strong tools — are all still there. See [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -50,7 +51,7 @@ Most "Build an Agent" tutorials give you a 50-line Python script that calls an L
 
 ## Quick Start
 
-This is a **[Agent Skills](https://agentskills.io) open standard Skill** (governed by the Linux Foundation's Agentic AI Foundation) consumed by AI coding assistants — Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot, VS Code, Goose, OpenCode and ~40 others.
+This is a **[Agent Skills](https://agentskills.io) open standard Skill** (governed by the Linux Foundation's Agentic AI Foundation) consumed by AI coding assistants — Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot, VS Code, Goose, OpenCode and others.
 
 ### Installation
 
@@ -163,7 +164,7 @@ Each phase includes: **Theory → Practice Steps → Checklist → Common Pitfal
 
 ### 🔒 Production Security
 - **6-layer defense-in-depth** security model
-- Permission modes: `allow` / `deny` / `ask`
+- Permission modes: 5 modes (`default` / `accept_edits` / `bypass_permissions` / `plan` / `accept_all`)
 - Pre/post tool-use hooks for auditing
 - Sandbox isolation (filesystem, network, process)
 - Hardcoded deny rules for dangerous commands
@@ -194,9 +195,9 @@ Each phase includes: **Theory → Practice Steps → Checklist → Common Pitfal
 <td width="50%">
 
 ### 🤖 Multi-Agent, MCP & Protocols
-- Coordinator / Swarm / Manager-Worker / Generator-Critic / Debate
+- Coordinator / Swarm / Manager-Worker / Generator-Critic / Debate / peer teams
 - **Independent Evaluator** agent & adversarial verification
-- MCP over **Streamable HTTP** (remote default) or stdio (local default)
+- MCP over **Streamable HTTP** (remote default, 2026-07-28 spec) or stdio (local default)
 - A2A for agent↔agent, AG-UI for agent↔frontend
 - Sub-agent context isolation with summary-only returns
 
@@ -224,23 +225,23 @@ templates/                    Scale scaffolds (pick one tier)
 examples/                     Teaching reference — how the modules connect
 ├── python/
 │   ├── src/agent/            core loop, session, context, memory
-│   ├── src/llm/              client abstraction, factory, providers, router
+│   ├── src/llm/              client abstraction, factory, providers
 │   ├── src/tools/            registry, file tools, network tools
 │   ├── src/permissions/      models, hooks, sandbox
 │   ├── src/utils/            logging, errors
 │   └── config/ skills/ tests/
-└── nodejs/                   mirror of the Python layout
+└── nodejs/                   mirrors the Python layout (skeleton, not runnable)
 ```
 
 ### Reference Stack (recommendations, not requirements)
 - **Python**: `anthropic` · `openai` · `httpx` · `pydantic` · `pyyaml` · `pytest` · `structlog` · `docker` · `promptfoo`/`deepeval`
 - **Node.js**: `@anthropic-ai/sdk` · `openai` · `axios` · `js-yaml` · `zod` · `vitest` · `pino` · `dockerode`
 
-Full three-tier recommendations live in [`references/11-technology-stack.md`](references/11-technology-stack.md), including evaluation, tracing, model routing and sandbox dimensions.
+Full three-tier recommendations live in [`references/11-technology-stack.md`](references/11-technology-stack.md), including evaluation, tracing, model routing, sandbox and harness-foundation dimensions.
 
 ---
 
-## 11 Design Philosophies
+## 12 Design Philosophies
 
 1. **Async Generator Streaming** — yield intermediate events, don't just return results
 2. **Continue-Sites for Recovery** — `while(true)` + 8 recovery points, incl. verification failure
@@ -253,6 +254,7 @@ Full three-tier recommendations live in [`references/11-technology-stack.md`](re
 9. **Isolated Sub-Agent Contexts** — blank message list, summary-only return
 10. **Reversibility-First** — Edit via string replacement, not file overwrite
 11. **Few Tools Beat Many, and Code Execution Beats Tool Calls** — orchestrate in a sandbox script instead of paying N round-trips into the context window
+12. **Subtract After Every Model Upgrade** (v5) — re-test whether scaffolding built for an older model is still needed; permission, verification, audit and budget controls always stay outside the model
 
 ---
 
@@ -260,7 +262,7 @@ Full three-tier recommendations live in [`references/11-technology-stack.md`](re
 
 This Skill auto-triggers on keywords like:
 
-> "Build an agent" · "Create an AI assistant" · "Design an agent system" · "Agent optimization" · "Agent scaffolding" · "Agent project template" · "Agent framework" · "Multi-agent" · "Agent upgrade" · **"harness engineering" · "context engineering" · "agent evaluation / eval" · "long-running agent" · "cross-session handoff" · "build a skill" · "agent cost / budget"**
+> "Build an agent" · "Create an AI assistant" · "Design an agent system" · "Agent optimization" · "Agent scaffolding" · "Agent project template" · "Agent framework" · "Multi-agent" · "Agent upgrade" · **"harness engineering" · "context engineering" · "agent evaluation / eval" · "long-running agent" · "cross-session handoff" · "build a skill" · "agent cost / budget" · "model upgrade" · "harness simplification" · "agent teams"**
 
 ### Use Cases
 
@@ -277,14 +279,14 @@ This Skill auto-triggers on keywords like:
 ```
 SKILL.md          Hub: routing table, requirements checklist, design philosophies
 AGENTS.md         Repo-level instructions for AI coding tools changing this repo
-CHANGELOG.md      Version history incl. v4 breaking changes
-references/       15 deep-dive documents (Phase 1-8 + core concepts + ops topics)
+CHANGELOG.md      Version history incl. v5 changes
+references/       16 deep-dive documents (Phase 1-8 + core concepts + ops topics + harness evolution)
 templates/        Scale scaffolds: minimal / professional / enterprise
 examples/         Skeletonized teaching reference (do not copy)
 evals/            Structured eval suite: scenarios / graders / baseline
 ```
 
-> 15 reference documents is a lot of context — that's why `SKILL.md` ships a **routing table** telling the AI which 2–6 files to load for the job at hand. The Skill practices the progressive disclosure it teaches.
+> 16 reference documents is a lot of context — that's why `SKILL.md` ships a **routing table** telling the AI which 2–6 files to load for the job at hand. The Skill practices the progressive disclosure it teaches.
 
 ---
 
@@ -301,6 +303,9 @@ evals/            Structured eval suite: scenarios / graders / baseline
 - [x] **Deterministic verification loop** (v4)
 - [x] **Budget control & model routing** (v4)
 - [x] **Long-running / cross-session handoff** (v4)
+- [x] **Harness evolution & model-upgrade regression** (v5)
+- [x] **MCP 2026-07-28 spec alignment** (v5)
+- [x] **Peer agent teams, outcome-first evaluation, feedback designed for models** (v5)
 - [ ] Go language scaffold
 - [ ] Visual architecture diagrams
 - [ ] Real-world case studies

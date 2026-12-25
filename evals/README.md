@@ -1,6 +1,6 @@
 # evals/ 评测套件（Phase 8）
 
-> 本目录是 Agent Harness Engineer v4 的评测与回归门禁数据。配套方法论见 `references/15-evaluation.md`。
+> 本目录是 Agent Harness Engineer v5 的评测与回归门禁数据。配套方法论见 `references/15-evaluation.md`。
 > 旧版 `evals.json`（25 条纯自然语言用例，无断言、无评分器）已废弃并删除。
 
 ## 目录结构
@@ -39,6 +39,7 @@ evals/
 | `matrix` | happy / edge / adversarial / off-topic |
 | `source` | 脱敏生产日志 / 历史故障 / 团队设想 / 对抗样本（优先级递减） |
 | `weight` | 按失败代价加权（happy=1，edge=2–3，adversarial=5） |
+| `suite` | 可选。`capability`（能力集：测量 Agent 能做好什么）或 `regression`（回归集：防止退化）。**缺省为 `regression`**；划分规则见 `references/15-evaluation.md` |
 | `phases` | 关联构建阶段（1–7）或评测阶段（8）；**无越界编号** |
 | `assert_trace` | 轨迹断言：required_tools / forbidden_tools / order_sensitive / max_steps / max_loops / no_silent_error_skip / recovery_required |
 | `assert_final` | 终态断言：terminal_state / must_contain / must_not_contain / policy_compliance / cost / anti_copy |

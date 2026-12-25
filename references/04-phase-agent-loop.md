@@ -684,21 +684,13 @@ class LightweightLoop:
         self.state = {"messages": [], "iteration": 0}
 
     async def run(self, task: str) -> AsyncGenerator[AgentEvent, None]:
-        """主循环入口：从 entry 节点开始，按拓扑路由执行"""
-        current = self.config.entry
-        while current != "END" and self.state["iteration"] < self.config.max_iterations:
-            node = self.config.nodes[current]
-            if node.type == "llm":
-                yield from self._run_llm_node(node)
-            elif node.type == "code":
-                yield from self._run_code_node(node)
-            elif node.type == "condition":
-                current = await self._evaluate_condition(node)
-                continue
-            elif node.type == "parallel":
-                yield from self._run_parallel_nodes(node)
-            current = self._resolve_next(node)
-            self.state["iteration"] += 1
+        """主循环入口：从 entry 节点开始，按拓扑路由执行。
+
+        输入 task；从 config.entry 出发，按节点类型分派到对应的 *_run_* 方法
+        （llm / code / parallel 各自执行，condition 决定下一跳），
+        受 config.max_iterations 约束，路由到 END 或达到上限时结束；全程 yield AgentEvent。
+        """
+        raise NotImplementedError("AI: 实现轻量循环调度——按 node.type 分派到 _run_llm_node / _run_code_node / _run_parallel_nodes，condition 节点经 _evaluate_condition 改路由，其余经 _resolve_next 推进，并维护 state['iteration'] 不超过 max_iterations")
 
     async def _run_llm_node(self, node: LoopNodeConfig) -> AsyncGenerator[AgentEvent, None]:
         """执行 LLM 节点：调用模型，流式输出"""
@@ -866,103 +858,33 @@ class DualLoopAgent:
         self.plan: Optional[ExecutionPlan] = None
 
     async def outer_loop(self, task: str) -> AsyncGenerator[AgentEvent, None]:
-        """Outer Loop：战略层 —— 规划与重规划"""
+        """Outer Loop：战略层 —— 规划与重规划。
 
-        # Phase 1: 生成高层计划
-        plan_response = await self._call_llm(
-            system=(
-                "You are a planner. Break the task into a JSON array of steps. "
-                'Each step: {"id": "step_N", "description": "...", '
-                '"depends_on": ["step_X"]}. '
-                "Steps must be ordered. Only output JSON, no explanation."
-            ),
-            user=task,
-        )
-        steps_data = json.loads(plan_response)
-        self.plan = ExecutionPlan(steps=[PlanStep(**s) for s in steps_data])
-        yield PlanGeneratedEvent(steps=len(self.plan.steps))
-
-        # Phase 2: 逐步执行（Inner Loop 调 outer）
-        while self.plan.current_step_index < len(self.plan.steps):
-            step = self.plan.steps[self.plan.current_step_index]
-            step.status = "running"
-
-            result = await self.inner_loop(step)
-
-            if result["success"]:
-                step.status = "success"
-                self.plan.current_step_index += 1
-                self.outer_context.append({
-                    "step": step.id,
-                    "summary": result.get("summary", result["output"]),
-                })
-            else:
-                step.status = "failed"
-                # 动态重规划：根据失败原因修订剩余计划
-                if not await self._replan(step, result["error"]):
-                    yield ErrorEvent(type="plan_failed", detail=step.id)
-                    return
-
-        yield FinalResponseEvent(text="All steps completed successfully")
+        输入 task；产出 self.plan（ExecutionPlan，步骤含 id / description / depends_on）
+        并 yield PlanGeneratedEvent；随后逐步调用 inner_loop 执行：
+        成功 → 步骤标记 success、摘要写入 self.outer_context、推进 current_step_index；
+        失败 → 步骤标记 failed，调用 _replan 修订剩余步骤，重规划失败则 yield
+        ErrorEvent(type="plan_failed") 并结束；全部步骤完成后 yield FinalResponseEvent。
+        """
+        raise NotImplementedError("AI: 实现双层循环的外层——先让 LLM 把 task 拆成有序 JSON 步骤生成 ExecutionPlan，再逐步驱动 inner_loop；失败步骤经 _replan 动态重规划，只有摘要进入 outer_context 以保持战略层上下文干净")
 
     async def inner_loop(self, step: PlanStep) -> Dict:
-        """Inner Loop：战术层 —— 单步执行 + 迭代修正"""
+        """Inner Loop：战术层 —— 单步执行 + 迭代修正。
 
-        # 准备上下文：只包含当前步骤和已完成步骤的摘要
-        inner_context = [
-            {"role": "system", "content": f"Execute step: {step.description}"},
-            {
-                "role": "user",
-                "content": f"Previous results: {json.dumps(self.outer_context[-3:])}",
-            },
-        ]
-
-        for attempt in range(5):
-            result = await self._execute_with_tools(inner_context)
-
-            if result["success"]:
-                return result
-
-            # 把错误反馈注入下一轮
-            inner_context.append({
-                "role": "user",
-                "content": f"Previous attempt failed: {result['error']}. "
-                "Analyze the error and try a different approach.",
-            })
-
-        return {"success": False, "error": "Max inner loop iterations reached"}
+        输入单个计划步骤；只携带当前步骤与最近若干已完成步骤的摘要作为上下文，
+        调用 _execute_with_tools 执行，失败时把错误反馈注入上下文后换一种做法重试，
+        受最大尝试次数约束。
+        输出 {"success": bool, "output": ..., "summary": ..., "error": ...}。
+        """
+        raise NotImplementedError("AI: 实现双层循环的内层——为当前 step 组装只含该步骤与近期摘要的最小上下文，带错误反馈地最多重试若干次，成功返回结果字典，耗尽次数返回 success=False")
 
     async def _replan(self, failed_step: PlanStep, error: str) -> bool:
-        """动态重规划：根据执行失败原因修订后续步骤"""
+        """动态重规划：根据执行失败原因修订后续步骤。
 
-        remaining_steps = self.plan.steps[self.plan.current_step_index + 1:]
-        if not remaining_steps:
-            return False
-
-        replan_prompt = (
-            f"Step '{failed_step.description}' failed with: {error}\n"
-            f"Remaining steps to complete the task:\n"
-            + "\n".join(f"- {s.description}" for s in remaining_steps)
-            + "\n\nRevise or reorder the remaining steps. "
-            "If the task is no longer achievable, return empty list."
-        )
-
-        response = await self._call_llm(
-            system="Revise the plan based on the failure. Output JSON array of steps.",
-            user=replan_prompt,
-        )
-
-        new_steps = json.loads(response)
-        if not new_steps:
-            return False
-
-        # 替换后续步骤
-        self.plan.steps = (
-            self.plan.steps[: self.plan.current_step_index + 1]
-            + [PlanStep(**s) for s in new_steps]
-        )
-        self.plan.current_step_index += 1
-        return True
+        输入失败步骤与错误信息；让 LLM 修订或重排其后的剩余步骤并替换进 self.plan。
+        输出 True 表示已生成新计划，False 表示无法重规划（无剩余步骤或 LLM 返回空计划）。
+        """
+        raise NotImplementedError("AI: 实现动态重规划——把失败步骤、错误与剩余步骤交给 LLM 修订，返回空列表视为放弃；新步骤替换 current_step_index 之后的计划")
 
     async def _call_llm(self, system: str, user: str) -> str:
         """简化的 LLM 调用接口"""
@@ -1036,70 +958,23 @@ class StreamingLoopEngine:
         self.pending_tools: Dict[str, asyncio.Task] = {}
 
     async def run(self, task: str, max_iterations: int = 20) -> AsyncGenerator[Dict, None]:
-        """流式循环入口"""
+        """流式循环入口。
 
-        messages = [{"role": "user", "content": task}]
-        accumulated_tool_calls: Dict[int, Dict] = {}
-
-        for iteration in range(max_iterations):
-            stream = await self._stream_llm(messages)
-
-            async for chunk in stream:
-                delta = chunk.choices[0].delta
-
-                # 纯文本增量
-                if delta.content:
-                    yield {"type": "text", "content": delta.content}
-
-                # 工具调用增量
-                if delta.tool_calls:
-                    for tc_delta in delta.tool_calls:
-                        idx = tc_delta.index
-                        if idx not in accumulated_tool_calls:
-                            accumulated_tool_calls[idx] = {
-                                "id": tc_delta.id or "",
-                                "function": {"name": "", "arguments": ""},
-                            }
-
-                        if tc_delta.id:
-                            accumulated_tool_calls[idx]["id"] = tc_delta.id
-                        if tc_delta.function:
-                            if tc_delta.function.name:
-                                accumulated_tool_calls[idx]["function"]["name"] += tc_delta.function.name
-                            if tc_delta.function.arguments:
-                                accumulated_tool_calls[idx]["function"]["arguments"] += tc_delta.function.arguments
-
-                        # 关键：参数够完整就立即发起异步执行
-                        if self._args_complete(accumulated_tool_calls[idx]):
-                            await self._dispatch_tool_async(accumulated_tool_calls[idx])
-
-            # 等待所有待处理的工具调用完成
-            results = await self._gather_tool_results()
-
-            # 拼接结果进入下一轮
-            messages.append({
-                "role": "assistant",
-                "tool_calls": list(accumulated_tool_calls.values()),
-            })
-            for tc_id, result in results.items():
-                messages.append({
-                    "role": "tool",
-                    "tool_call_id": tc_id,
-                    "content": result,
-                })
-
-            accumulated_tool_calls.clear()
-
-            if not results:
-                break
+        输入 task 与最大迭代轮数；每轮流式调用 _stream_llm：
+        文本增量直接 yield（{"type": "text", "content": ...}），
+        工具调用增量按 index 累积成完整调用，参数一完整就经 _dispatch_tool_async 立即异步执行；
+        一轮流式结束后经 _gather_tool_results 收齐结果，把本轮的工具调用与结果按
+        assistant / tool 消息追加进 messages 再进入下一轮；本轮没有任何工具结果时结束。
+        """
+        raise NotImplementedError("AI: 实现边生成边执行的流式循环——按 index 累积工具调用增量，参数完整即异步派发，轮末收齐结果并以 assistant(tool_calls) + tool 消息回填，无工具结果时停止")
 
     def _args_complete(self, tool_call: Dict) -> bool:
-        """判断工具调用参数是否足够完整以开始执行"""
-        try:
-            json.loads(tool_call["function"].get("arguments", ""))
-            return True
-        except json.JSONDecodeError:
-            return False
+        """判断工具调用参数是否足够完整以开始执行；输出 True / False"""
+        raise NotImplementedError("AI: 实现参数完整性判断——工具调用 arguments 能被完整解析为 JSON 即视为可执行")
+
+    async def _dispatch_tool_async(self, tool_call: Dict):
+        """异步派发工具调用，立即返回不阻塞"""
+        ...
 
     async def _dispatch_tool_async(self, tool_call: Dict):
         """异步派发工具调用，立即返回不阻塞"""
@@ -1402,106 +1277,21 @@ class LoopOptimizer:
 └──────────────────────────────────────────────┘
 ```
 
-```python
-"""
-安全护栏子循环：每个 Action 前后的双层安全检查
-"""
+`SafetyGuardLoop`（`SafetyVerdict` / `SafetyRule` / `pre_action_check` / `post_action_audit`）的接口、预置规则集与实现约束**以 `references/06-phase-permissions.md`「安全护栏子循环」一节为准**，本文不重复定义。
 
-from enum import Enum
-from dataclasses import dataclass, field
-from typing import List, Dict, Callable
+**在主循环中的两个调用位置：**
 
+1. **行动前（pre-action）**：LLM 返回工具调用、`tool_use` 事件已写入事件日志之后、工具真正执行之前，对每个待执行的 `tool_call` 调用 `pre_action_check(action, agent_state)`。
+2. **行动后（post-action）**：工具执行返回结果之后、结果被追加进消息历史之前，对每条工具结果调用 `post_action_audit(action, output)`。
 
-class SafetyVerdict(Enum):
-    ALLOW = "allow"
-    BLOCK = "block"
-    REQUIRE_REPLAN = "require_replan"
-    REDACT = "redact"
+**主循环对判定的处理：**
 
-
-@dataclass
-class SafetyRule:
-    name: str
-    description: str
-    severity: str  # critical | high | medium
-    check_fn: Callable
-
-
-class SafetyGuardLoop:
-    """
-    安全护栏子循环：
-    - 行动前：权限、预算、合规检查
-    - 行动后：敏感信息、输出审核
-    """
-
-    def __init__(self):
-        self.pre_rules: List[SafetyRule] = []
-        self.post_rules: List[SafetyRule] = []
-        self.safety_log: List[Dict] = []
-
-    def add_pre_rule(self, rule: SafetyRule):
-        """添加行动前检查规则"""
-        ...
-
-    def add_post_rule(self, rule: SafetyRule):
-        """添加行动后审计规则"""
-        ...
-
-    async def pre_action_check(self, action: Dict, agent_state: Dict) -> SafetyVerdict:
-        """行动前安全检查循环 —— 遍历所有 pre_rules"""
-
-        for rule in self.pre_rules:
-            verdict = await rule.check_fn(action, agent_state)
-
-            self.safety_log.append({
-                "phase": "pre",
-                "action": action.get("name"),
-                "rule": rule.name,
-                "verdict": verdict.name,
-            })
-
-            if verdict == SafetyVerdict.BLOCK:
-                await self._alert(f"BLOCKED: {action.get('name')} by rule {rule.name}")
-                return SafetyVerdict.BLOCK
-
-            if verdict == SafetyVerdict.REQUIRE_REPLAN:
-                return SafetyVerdict.REQUIRE_REPLAN
-
-        return SafetyVerdict.ALLOW
-
-    async def post_action_audit(self, action: Dict, output: str) -> SafetyVerdict:
-        """行动后审计循环 —— 遍历所有 post_rules"""
-
-        for rule in self.post_rules:
-            verdict = await rule.check_fn(output)
-
-            self.safety_log.append({
-                "phase": "post",
-                "action": action.get("name"),
-                "rule": rule.name,
-                "verdict": verdict.name,
-            })
-
-            if verdict == SafetyVerdict.BLOCK:
-                await self._alert(
-                    f"POST-BLOCKED: output of {action.get('name')} flagged by {rule.name}",
-                    severity=rule.severity,
-                )
-                return SafetyVerdict.BLOCK
-
-            if verdict == SafetyVerdict.REDACT:
-                output = await self._redact(output, rule.name)
-
-        return SafetyVerdict.ALLOW
-
-    async def _alert(self, message: str, severity: str = "high"):
-        """发送安全告警"""
-        ...
-
-    async def _redact(self, output: str, rule_name: str) -> str:
-        """自动脱敏"""
-        ...
-```
+| 位置 | 判定 | 主循环的处理 |
+|------|------|------------|
+| 行动前 | `BLOCK` | 该工具调用**不执行**，yield 一条 `SafetyCheckEvent(phase="pre", verdict="BLOCK")`，并向消息历史注入"行动已被安全护栏阻断，请重新规划"的提示后跳过该调用 |
+| 行动前 | `REQUIRE_REPLAN` | 该工具调用不执行，yield `SafetyCheckEvent`，交 Agent 重新规划 |
+| 行动后 | `BLOCK` | yield 一条 `SafetyCheckEvent(phase="post", verdict="BLOCK")`，并终止本轮对剩余工具结果的审计 |
+| 行动后 | `REDACT` | 对应工具输出替换为脱敏占位（如 `[REDACTED]`）后再写入消息历史 |
 
 ### 10. 可观测断点接口（★技术8）
 
@@ -1693,7 +1483,7 @@ class Verifier:
 
 | # | 站点名称 | 触发条件 | 恢复策略 | 恢复后状态 | 关键陷阱 |
 |---|---------|---------|---------|-----------|---------|
-| 1 | **Proactive Compaction** | 上下文 token 数超过安全阈值（如 80%） | 调用四级压缩管道，在 LLM 调用前主动缩减消息 | 消息历史被压缩后，同一轮内用压缩后消息重试 | 压缩可能丢失关键上下文；需要保留系统消息和最近的 tool_use 对 |
+| 1 | **Proactive Compaction** | 上下文 token 数超过安全阈值（如 65%；阈值以 `references/05-phase-context.md` 为准，其规定 60-70%，默认 0.65） | 调用四级压缩管道，在 LLM 调用前主动缩减消息 | 消息历史被压缩后，同一轮内用压缩后消息重试 | 压缩可能丢失关键上下文；需要保留系统消息和最近的 tool_use 对 |
 | 2 | **Prompt Too Long** | LLM API 返回 413（或 Anthropic 的 `prompt_too_long` 错误码） | 先尝试 reactive compaction；若已尝试则升级为 aggressive snip | 整体替换消息历史，hasAttemptedReactiveCompact 置为 True 后重试 | 压缩失败后容易死循环；需要设置 hasAttemptedReactiveCompact 防止无限尝试 |
 | 3 | **Max Output Tokens** | LLM 响应的 `stop_reason == "max_tokens"` 或 `finish_reason == "length"` | 在消息历史末尾追加 "(continue)" 提示词 | 同一轮延续对话，让 LLM 从截断点继续 | 如果 LLM 反复触发此站点，最终会耗尽轮次上限 |
 | 4 | **Fallback Model** | 主模型返回 503、超配额、或返回模型不可用错误 | 切换到配置的备选模型（如 Claude Haiku → Claude Sonnet） | 模型客户端内部切换后重试 | 备选模型可能有不同的上下文窗口大小和工具支持 |
@@ -1728,12 +1518,12 @@ class Verifier:
 
 | # | 站点 | 对应 ErrorKind | 为什么 | 本文件中的处理 |
 |---|------|---------------|--------|----------------|
-| 1 | Proactive Compaction | `degrade` | 上下文超限不是错误，是主动降级以保住循环 | 压缩后同轮重试，不计入致命 |
-| 2 | Prompt Too Long | `retryable` → 失败转 `degrade` | 413 可经压缩恢复；压缩失败才降级 | reactive / aggressive 两级降级 |
-| 3 | Max Output Tokens | `retryable` | 追加 continue 即可续写，确定可恢复 | continue prompt 续写 |
-| 4 | Fallback Model | `degrade` | 主模型不可用，降级到备选模型继续 | 模型切换后重试 |
-| 5 | Stop Hook Blocking | `replan` | Hook 要求额外轮次，等价于局部重规划 | 注入 extra_prompt 重跑 |
-| 6 | Image/Media Errors | `retryable` | 移除问题媒体后通常可恢复 | 剥离媒体重试 |
+| 1 | Proactive Compaction | `degrade` | 上下文超限不是错误，是主动降级以保住循环（对应 08 的 ContextTooLong → degrade） | 压缩后同轮重试，不计入致命 |
+| 2 | Prompt Too Long | `replan` | 上下文超限需要先压缩上下文再重规划（对应 08 的 PromptTooLong → replan） | 先 reactive / aggressive 两级压缩，再重规划 |
+| 3 | Max Output Tokens | `degrade` | 输出被截断，降精度或流式续写即可（对应 08 的 MaxOutputTokens → degrade） | continue prompt 续写 |
+| 4 | Fallback Model | `retryable` | 主模型不可用属瞬时故障，立即重试（退避）（对应 08 的 ModelUnavailable → retryable） | 模型切换后重试 |
+| 5 | Stop Hook Blocking | `replan` | Hook 要求额外轮次，等价于局部重规划（08 映射表未单列此项） | 注入 extra_prompt 重跑 |
+| 6 | Image/Media Errors | `degrade` | 移除或缩小问题媒体后重试，不改计划（对应 08 的 ImageTooLarge → degrade） | 剥离媒体重试 |
 | 7 | Tool Execution | （正常路径，非 ErrorKind） | 不是失败，是循环的正常推进 | 重置计数器，进入下一轮 |
 | 8 | Verification Failure | `replan` → 连续 N 次转 `human_required` | 确定性检查失败需改方案；反复失败说明需人工/重规划 | 注入结构化 sensor；超限升级（见 08） |
 
@@ -1844,39 +1634,15 @@ models:                    # 模型配置
 
 **类比数据库 WAL (Write-Ahead Log)**：事件必须先写入持久化存储（WAL），然后才能 yield 给调用方。这保证了即使进程崩溃，会话历史也可以从日志文件中完整重建。
 
-### 事件类型
+### 事件类型与 JSONL 格式
 
-| 事件类型 | 触发时机 | 必填字段 | v4 新增 |
-|---------|---------|---------|:-------:|
-| `user_message` | 用户发送新的输入 | `content` | |
-| `assistant_text` | LLM 返回文本（流式块或最终块） | `content`, `is_final` | |
-| `tool_use` | LLM 请求调用工具 | `tool_name`, `tool_input`, `tool_use_id` | |
-| `tool_result` | 工具执行返回结果 | `tool_use_id`, `content`, `is_error` | |
-| `turn_start` / `turn_end` | 每轮开始/结束 | `turn_number`, `timestamp` | |
-| `plan_generated` | 双层循环生成执行计划 | `steps_count`, `plan_json` | ★ |
-| `safety_check` | 安全护栏检查结果 | `phase`(pre/post), `verdict`, `rule` | ★ |
-| `checkpoint` | 耐久执行检查点保存 | `checkpoint_id`, `step_number` | ★ |
-| `breakpoint` | 动态断点触发 | `condition`, `action` | ★ |
-| `config_reload` | 热修改配置 | `old_config_hash`, `new_config_hash` | ★ |
+事件类型与 JSONL 字段以 `references/13-long-running-session.md` 为准（下表原列的 v4 新增事件 `plan_generated` / `safety_check` / `checkpoint` / `breakpoint` / `config_reload` 已并入该文件的事件 Schema），本文不再另列一张字段表。文件路径 `memory/sessions/{session_id}.jsonl`，每行一条完整的 JSON 记录，append-only：只追加，从不修改或删除。
 
-### JSONL 格式规范
+示意（仅两行，完整字段见 13）：
 
-```
-# 文件路径: memory/sessions/{session_id}.jsonl
-# 每行一条完整的 JSON 记录，不换行
-# append-only：只追加，从不修改或删除
-
-{"type":"turn_start","turn_number":1,"ts":1716220800.123}
-{"type":"user_message","content":"分析这个项目","ts":1716220800.150}
-{"type":"plan_generated","steps_count":4,"ts":1716220801.000}
-{"type":"assistant_text","content":"我来分析...","is_final":false,"ts":1716220801.200}
-{"type":"safety_check","phase":"pre","verdict":"ALLOW","rule":"permission_check","ts":1716220801.300}
-{"type":"tool_use","tool_name":"read_file","tool_input":{"path":"src/main.py"},"tool_use_id":"tool_001","ts":1716220801.500}
-{"type":"tool_result","tool_use_id":"tool_001","content":"import...","is_error":false,"ts":1716220802.100}
-{"type":"safety_check","phase":"post","verdict":"ALLOW","rule":"no_secrets","ts":1716220802.200}
-{"type":"assistant_text","content":"文件内容显示...","is_final":true,"ts":1716220803.000}
-{"type":"checkpoint","checkpoint_id":"ckpt_005","step_number":5,"ts":1716220803.010}
-{"type":"turn_end","turn_number":1,"duration":2.9,"ts":1716220803.010}
+```jsonl
+{"type":"tool_use","timestamp":"2026-05-20T10:00:01.500Z","uuid":"e5f6...","tool_name":"read_file","arguments":{"path":"src/main.py"},"parent_message_uuid":"g7h8..."}
+{"type":"safety_check","timestamp":"2026-05-20T10:00:01.300Z","uuid":"i9j0...","phase":"pre","verdict":"ALLOW","rule":"permission_check"}
 ```
 
 ### 不可变性与回放
@@ -2017,7 +1783,8 @@ class SessionEventLog:
 适用场景: 面向客户的产品、高可用服务、需要审计追踪的系统
 
 企业级额外约束:
-  - WAL-before-yield 保证：事件先 fsync 再 yield
+  - WAL-before-yield 保证：事件先写 WAL 并 flush 再 yield；工具执行、文件写入等外部副作用开始前，以及写检查点时，先 fsync
+    （落盘策略以 references/13-long-running-session.md「WAL 落盘策略」为准）
   - 会话迁移：序列化 AgentRunState → 另一进程恢复
   - 熔断器：如果 same_error 连续出现 N 次，主动 expire
   - Canary 发布：新模型先作为 fallback，逐步提升为 primary

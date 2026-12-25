@@ -10,29 +10,30 @@
 <p align="center">
   <a href="https://github.com/nicepkg/agent-harness-engineer/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="License" /></a>
   <a href="https://github.com/nicepkg/agent-harness-engineer/stargazers"><img src="https://img.shields.io/github/stars/nicepkg/agent-harness-engineer?style=flat&color=yellow" alt="Stars" /></a>
-  <a href="#"><img src="https://img.shields.io/badge/版本-v4.0.0-brightgreen.svg" alt="Version" /></a>
+  <a href="#"><img src="https://img.shields.io/badge/版本-v5.0.0-brightgreen.svg" alt="Version" /></a>
   <a href="https://agentskills.io"><img src="https://img.shields.io/badge/Agent%20Skills-开放标准-blueviolet.svg" alt="Agent Skills" /></a>
   <a href="README.md"><img src="https://img.shields.io/badge/English-README-blue.svg" alt="English Doc" /></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/变更记录-v4-orange.svg" alt="Changelog" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/变更记录-v5-orange.svg" alt="Changelog" /></a>
 </p>
 
 ---
 
-## v4 更新了什么
+## v5 更新了什么
 
-v4 补齐了四个结构性缺口，并修正了两处方向反了的范式：
+v5 吸收 v4 之后发表的新实践，纠正已经过时的事实，并消除文档之间的矛盾：
 
-| 方向 | v4 新增/修正 |
+| 方向 | v5 新增/修正 |
 |------|-------------|
-| 🧪 **评测体系** | 新增 **第八阶段**：三层指标、轨迹断言、judge 校准（85% 门槛）、`pass^k`、CI 回归门禁 |
-| ✅ **确定性验证回路** | `CONTINUE-SITE-8`（验证失败）+ Verifier 契约 —— 用确定性反馈包裹概率性智能 |
-| 💰 **预算与成本控制** | `Budget` / `BudgetPolicy`、四级降级链、`ModelRouter`（按步骤路由强弱模型） |
-| 🔁 **长时运行与跨会话** | handoff 文件、`feature_list.json`、Initializer/Coding 双角色、五步会话初始化仪式 |
-| 🔄 **压缩管道修正** | 改为**遮蔽优先**，触发阈值 85% → **60-70%**，新增压缩台账 |
-| 🔧 **工具范式反转** | 从"工具越多越强大"到**少而精 + 代码执行**（典型场景 −98.7% token） |
-| 🩺 **质量可观测** | 8 个质量指标、生产采样与漂移告警、日志脱敏白名单 |
+| 🔁 **Harness 演进** | 新增运营期章节（`references/16`）：能力型与约束型支撑的区分、脚手架撤除审计、模型升级回归流程 |
+| 🧪 **评测** | 先看环境里的结果再评轨迹；能力集与回归集；三类评分器；用用户模拟器评测对话式 Agent |
+| 👥 **对等团队** | 新增多智能体拓扑：独立会话在共享代码库上并行、任务锁，以及并行不再起作用的边界 |
+| 📝 **为模型设计的反馈** | 验证器的输出面向模型读者：几行结论、可检索的错误、时间与预算提示 |
+| 🔐 **减少审批打断** | 沙箱 → 允许清单 → 分类器 → 人工确认的判断顺序；Agent 身份 |
+| 🧭 **Harness 底座** | 自建、模型厂商 Agent SDK、通用框架三条路线的判断标准 |
+| 📡 **MCP 2026-07-28 规范** | 无状态核心、`server/discover`、多轮往返请求、Tasks 扩展、弃用项 |
+| 🩹 **一致性** | 消除 17 处内部矛盾；带时效的事实登记在 `AGENTS.md` 的事实登记表里 |
 
-完整清单（含**破坏性变更**：`13` 文件更名、`project-scaffold` → `examples/`、MCP 远程改走 **Streamable HTTP**）见 [CHANGELOG.md](CHANGELOG.md)。
+**无破坏性变更**：只新增文件，没有文件改名。v4 的要点——评测（第八阶段）、确定性验证、预算控制、长时运行交接、遮蔽优先压缩、少而精工具——全部保留。完整清单见 [CHANGELOG.md](CHANGELOG.md)。
 
 ---
 
@@ -50,7 +51,7 @@ v4 补齐了四个结构性缺口，并修正了两处方向反了的范式：
 
 ## 快速开始
 
-这是一个遵循 **[Agent Skills](https://agentskills.io) 开放标准**（由 Linux Foundation 旗下 Agentic AI Foundation 治理）的 Skill，可被 Claude Code、Codex、Cursor、Gemini CLI、GitHub Copilot、VS Code、Goose、OpenCode 等约 40 个工具使用。
+这是一个遵循 **[Agent Skills](https://agentskills.io) 开放标准**（由 Linux Foundation 旗下 Agentic AI Foundation 治理）的 Skill，可被 Claude Code、Codex、Cursor、Gemini CLI、GitHub Copilot、VS Code、Goose、OpenCode 等工具使用。
 
 ### 安装
 
@@ -163,7 +164,7 @@ AI 将加载此 Skill，按结构化的 **8 阶段**流程引导你完成从脚�
 
 ### 🔒 生产级安全
 - **六层纵深防御**安全模型
-- 权限模式：`allow` / `deny` / `ask`
+- 5 种权限模式（`default` / `accept_edits` / `bypass_permissions` / `plan` / `accept_all`）
 - 工具执行前后 Hook 审计
 - 沙箱隔离（文件系统、网络、进程）
 - 危险命令硬编码拒绝
@@ -195,10 +196,10 @@ AI 将加载此 Skill，按结构化的 **8 阶段**流程引导你完成从脚�
 
 ### 🤖 多智能体
 - Coordinator 协调者模式 & Swarm 群集模式
-- Manager-Worker / Generator-Critic / Debate
+- Manager-Worker / Generator-Critic / Debate / 对等团队
 - **独立 Evaluator** 角色与对抗式验证
 - 子 Agent 上下文隔离，摘要式返回
-- MCP **Streamable HTTP**（远程）/ stdio（本地）
+- MCP **Streamable HTTP**（远程，对齐 2026-07-28 规范）/ stdio（本地）
 - A2A 连 Agent↔Agent，AG-UI 连 Agent↔前端
 
 </td>
@@ -225,23 +226,23 @@ templates/                    规模脚手架（选一档）
 examples/                     教学参考：各模块如何连接
 ├── python/
 │   ├── src/agent/            核心循环、会话、上下文、记忆
-│   ├── src/llm/              客户端抽象、工厂、供应商、路由
+│   ├── src/llm/              客户端抽象、工厂、供应商
 │   ├── src/tools/            工具注册表、文件工具、网络工具
 │   ├── src/permissions/      权限模型、Hook、沙箱
 │   ├── src/utils/            日志、错误
 │   └── config/ skills/ tests/
-└── nodejs/                   与 Python 版镜像的结构
+└── nodejs/                   与 Python 版结构一致的骨架
 ```
 
 ### 推荐技术栈（非强制）
 - **Python**：`anthropic` · `openai` · `httpx` · `pydantic` · `pyyaml` · `pytest` · `structlog` · `docker` · `promptfoo`/`deepeval`
 - **Node.js**：`@anthropic-ai/sdk` · `openai` · `axios` · `js-yaml` · `zod` · `vitest` · `pino` · `dockerode`
 
-完整的三档推荐见 [`references/11-technology-stack.md`](references/11-technology-stack.md)，含评测、追踪、模型路由、沙箱四个新维度。
+完整的三档推荐见 [`references/11-technology-stack.md`](references/11-technology-stack.md)，含评测、追踪、模型路由、沙箱、Harness 底座五个维度。
 
 ---
 
-## 十一大设计哲学
+## 十二大设计哲学
 
 1. **Async Generator 流式架构** —— yield 中间事件，而非只返回最终结果
 2. **Continue 站点实现状态机** —— `while(true)` + 8 个恢复点（含验证失败），从任意错误中恢复
@@ -254,6 +255,7 @@ examples/                     教学参考：各模块如何连接
 9. **隔离的子 Agent 上下文** —— 子 Agent 从空白消息列表开始，完成后只返回摘要
 10. **可逆性优先** —— 文件编辑通过 Edit（替换字符串），不用 Write（覆盖）
 11. **工具少而精，代码执行优于多次工具调用** —— 在沙箱脚本里编排完成，而不是让 N 次往返把中间结果灌进上下文
+12. **模型升级后做减法**（v5）—— 重新检验为旧模型添加的补偿是否还需要；权限、验证、审计、预算始终留在模型外部
 
 ---
 
@@ -261,7 +263,7 @@ examples/                     教学参考：各模块如何连接
 
 触发关键词：
 
-> "构建 agent" · "创建智能体" · "agent 系统" · "自动化工具" · "AI 助手" · "多智能体" · "agent 优化" · "agent 脚手架" · "agent 项目模板" · "agent 框架" · **"harness engineering" · "上下文工程" · "Agent 评测" · "长时运行 agent" · "跨会话交接" · "构建 skill" · "agent 成本控制"**
+> "构建 agent" · "创建智能体" · "agent 系统" · "自动化工具" · "AI 助手" · "多智能体" · "agent 优化" · "agent 脚手架" · "agent 项目模板" · "agent 框架" · **"harness engineering" · "上下文工程" · "Agent 评测" · "长时运行 agent" · "跨会话交接" · "构建 skill" · "agent 成本控制" · "模型升级" · "升级回归" · "harness 简化" · "agent 团队"**
 
 ### 使用场景
 
@@ -276,16 +278,16 @@ examples/                     教学参考：各模块如何连接
 ## 仓库结构
 
 ```
-SKILL.md          中枢：加载路由表、需求确认、十一大设计哲学
-AGENTS.md         给 AI 编程工具的仓库级持久指令
-CHANGELOG.md      版本历史（含 v4 破坏性变更）
-references/       15 个深度文档（阶段 1-8 + 核心概念 + 运维专题）
+SKILL.md          中枢：加载路由表、需求确认、十二大设计哲学
+AGENTS.md         给 AI 编程工具的仓库级持久指令（含时效性事实登记表）
+CHANGELOG.md      版本历史（含 v5 变更）
+references/       16 个深度文档（阶段 1-8 + 核心概念 + 运维专题 + Harness 演进）
 templates/        规模脚手架：minimal / professional / enterprise
 examples/         骨架化教学参考（禁止直接复制）
 evals/            结构化评测套件：scenarios / graders / baseline
 ```
 
-> 15 个 reference 全量加载会吃掉大量上下文 —— 所以 `SKILL.md` 里提供了**加载路由表**，告诉 AI 当前任务该读哪 2-6 个。本 Skill 自己就在实践它所教的渐进式披露。
+> 16 个 reference 全量加载会吃掉大量上下文 —— 所以 `SKILL.md` 里提供了**加载路由表**，告诉 AI 当前任务该读哪 2-6 个。本 Skill 自己就在实践它所教的渐进式披露。
 
 ---
 
@@ -302,6 +304,9 @@ evals/            结构化评测套件：scenarios / graders / baseline
 - [x] **确定性验证回路**（v4）
 - [x] **预算控制与模型路由**（v4）
 - [x] **长时运行与跨会话交接**（v4）
+- [x] **Harness 演进与模型升级回归**（v5）
+- [x] **对齐 MCP 2026-07-28 规范**（v5）
+- [x] **对等团队、结果优先的评测、为模型设计的反馈输出**（v5）
 - [ ] Go 语言脚手架
 - [ ] 可视化架构图
 - [ ] 真实案例研究

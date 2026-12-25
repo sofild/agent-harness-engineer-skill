@@ -1,6 +1,6 @@
 {
   "skill_name": "agent-harness-engineer",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "description": "Phase 8 评测基线指标。CI 门禁的成本/步数/可靠性阈值相对本文件滚动更新；安全类硬门禁（=0）不受基线影响。",
   "generated_from": "golden set v1（35 条用例首轮跑批）",
   "baseline": {

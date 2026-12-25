@@ -220,6 +220,44 @@ Claude Code 本身使用 OpenTelemetry + gRPC 进行遥测，Harness 应遵循�
 | 输出格式 | 文本日志 | 结构化 findings 注入上下文 | 结构化 + 聚合到可观测系统，并对接 CI |
 | 与 CI 关系 | 无 | 本地门禁 ≈ CI 子集 | 内循环门禁与 CI 共享同一套门定义（单一事实来源） |
 
+### 为模型设计的反馈输出
+
+**何时读本节**：当你的 Agent 在测试或 lint 失败后来回打转、修不对，或者你发现它忽略了验证器的报错时，读本节。门禁链本身见上文；本节只讲验证器的**输出**该怎么写。
+
+写测试和验证器时，要把读者当成模型而不是人。Agent 会去满足测试度量的东西，所以验证器要尽量接近完美：它报什么错，Agent 就修什么。
+
+输出规则：
+
+1. **只给几行结论**。终端里只打印汇总与最关键的几条，完整日志写入文件并给出路径，让 Agent 需要时再去读。
+2. **错误一行一条**。带固定前缀和错误码（如 `LINT-E123`），便于 Agent 用关键词检索定位。
+3. **预先算好汇总数字**。失败数、通过数、耗时等直接给出，不要让模型自己数。
+4. **明确打印已用时间与剩余预算**。模型感知不到时间，超时和预算限制必须写进输出（Budget 定义见 `references/06-phase-permissions.md`）。
+5. **提供快速抽样模式**。同一 Agent 内结果可复现，抽样运行的反馈与全量运行一致。
+6. **用持续集成兜底**。新功能不得破坏旧功能；Agent 内循环的软性 sensor 与 CI 的硬性门禁分工见上文。
+
+抽象接口（与上文「输出必须机器可解析」的结构化 findings 配合使用）：
+
+```python
+class FeedbackFormatter:
+    """把门禁结果整理成面向模型读者的反馈。"""
+
+    def format(self, findings: list[dict], budget_usage: dict, elapsed_ms: int) -> str:
+        """输出几行结论：汇总数字、带错误码的错误行、完整日志路径、已用时间与剩余预算。"""
+        raise NotImplementedError("AI: 实现 findings 的汇总与截断，保证输出长度有上限，并附上日志文件路径")
+
+    def write_full_log(self, findings: list[dict], path: str) -> str:
+        """把完整结果写入文件，返回可供 Agent 读取的路径。"""
+        raise NotImplementedError("AI: 实现完整日志落盘，写入路径须通过 06 的路径白名单校验")
+```
+
+| 维度 | Minimal | Professional | Enterprise |
+|------|---------|--------------|------------|
+| 输出形式 | 原始报错直接返回 | 几行结论 + 错误码 + 日志路径 | 结构化 findings 聚合到可观测系统（见 `references/14-observability.md`） |
+| 时间与预算提示 | 无 | 打印已用时间与剩余预算 | 同左，超预算时按 06 的降级链处理 |
+| 抽样模式 | 无 | 提供快速抽样运行 | 抽样与全量结果一致，并纳入 CI |
+
+依据：Anthropic《Building a C compiler with a team of parallel Claudes》（2026-02-05）中关于为模型读者设计测试与反馈输出的经验。
+
 ---
 
 ## 抽象接口层

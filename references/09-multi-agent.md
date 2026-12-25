@@ -319,15 +319,15 @@ Swarm 模式在以下条件同时满足时才优于 Coordinator：
 
 # 多 Agent 拓扑循环 (v4)
 
-> 配合 Phase 4 的 Loop Engineering 升级，引入四种标准的多 Agent 协作拓扑（含 Evaluator 与对抗式验证），形成可组合的"协作循环"。
+> 配合 Phase 4 的 Loop Engineering 升级，引入五种标准的多 Agent 协作拓扑（含 Evaluator 与对抗式验证），形成可组合的"协作循环"。
 
 ## 设计原理
 
 单个 Agent 的循环效能有天花板——推理深度、上下文窗口、单一视角都有不可逾越的局限。多 Agent 拓扑循环将多个 Agent 嵌套在一个更大的循环中，形成结构化协作。
 
-## 四种标准拓扑（含 Evaluator 与对抗式验证）
+## 五种标准拓扑（含 Evaluator 与对抗式验证）
 
-> 选型总纲：**每个拓扑都是用额外 token 换更低的缺陷率**。是否值得，取决于"缺陷成本"——缺陷越贵（安全、关键决策、不可逆改动），越该上更重的拓扑。各拓扑的 **token 倍率与缺陷成本门槛** 见末尾「拓扑经济性对照表」（均为基于经验的估算，非实测基准）。
+> 选型总纲：**每个拓扑都是用额外 token 换更低的缺陷率**。是否值得，取决于"缺陷成本"——缺陷越贵（安全、关键决策、不可逆改动），越该上更重的拓扑。各拓扑的 **token 倍率与缺陷成本门槛** 见末尾「拓扑经济性对照表」（均为基于经验的估算，非实测基准）。拓扑 5「对等团队」的目标是并行吞吐，衡量方式与其他拓扑不同。
 
 ### 拓扑 1：Manager-Worker（管理者-工人）
 
@@ -515,6 +515,73 @@ Evaluator 的泛化形态：独立验证 Agent 被**明确提示去反驳一个�
 
 **构造要点**：对抗式验证仍须遵守 Evaluator 四条约束（尤其①独立上下文、④输出反提案）。它的 `counter_proposal` 不是"怎么改"，而是"主张为何站不住 + 最小的证伪证据"。
 
+### 拓扑 5：对等团队（Peer Team）★新增 · 实验性
+
+**何时读本节**：当你有很多相互独立的失败单元（例如一批互不相关的测试失败）需要并行处理，又没有人在旁边实时调度时，读本节。该形态目前仍属实验性质，采用前先确认自己的验证器能把问题分开定位（见下方「适用边界」）。
+
+**形态**
+
+多个 Agent 实例在同一个共享代码库上并行工作，没有人工实时介入：
+
+- 每个 Agent 是独立会话，有自己的上下文窗口，在各自的容器或工作副本里改动，完成后推送到共享仓库。
+- 用仓库里的锁文件认领任务，避免两个 Agent 同时解决同一个问题。认领靠版本控制系统的同步保证只有一个成功：两个 Agent 同时认领同一任务时，只有一个能提交锁文件，另一个换一个任务。
+- 新成员不继承负责人的对话记录。每个 Agent 启动时都没有上下文，派任务时要把背景写全。
+- 负责人角色可有可无。也可以没有编排者，让每个 Agent 自己挑「最明显的下一个问题」。
+
+与拓扑 1 的区别：Manager-Worker 的 Worker 由 Manager 派生并回收；对等团队的成员是地位相同的完整 Agent 会话，靠共享仓库里的文件协调，而不是靠一个中心分配任务。
+
+**适用边界**
+
+| 适合对等团队 | 不适合对等团队 |
+|--------------|----------------|
+| 有很多相互独立的失败单元：每个单元可以单独验证，并行才有效果 | 任务不可再分（例如一个整体的大任务）：多个 Agent 会卡在同一个问题上并互相覆盖改动，加更多 Agent 也没用 |
+
+任务不可再分时，先改造验证器，让问题能被分开定位，再考虑对等团队。
+
+**抽象接口**
+
+```python
+class TaskLock:
+    """
+    任务锁：存放在共享仓库里的锁文件，随版本控制同步。
+    AI构建提示: 认领与释放都通过版本控制系统提交，提交冲突时以同步结果为准；
+    锁的过期判断依据版本控制历史，而不是本机时钟。
+    """
+
+    def acquire(self, task_id: str, agent_id: str) -> bool:
+        """认领任务。认领成功返回 True；任务已被他人认领或提交冲突返回 False。"""
+        raise NotImplementedError("AI: 原子地写入并提交锁文件，冲突时回滚本地改动")
+
+    def release(self, task_id: str, agent_id: str) -> None:
+        """释放任务锁。只允许释放自己持有的锁。"""
+        raise NotImplementedError("AI: 校验持有者后移除锁文件并提交")
+
+    def list(self) -> List[Dict[str, Any]]:
+        """列出当前全部任务锁：任务标识、持有者、认领时间、是否过期。"""
+        raise NotImplementedError("AI: 读取仓库内全部锁文件并解析")
+
+    def is_stale(self, task_id: str) -> bool:
+        """判断任务锁是否已过期：持有者长时间没有新的提交视为过期。"""
+        raise NotImplementedError("AI: 对照版本控制历史判断持有者是否仍在推进")
+```
+
+**对等团队常见陷阱**
+
+- **冷启动没有上下文**：每个 Agent 都是带着空白上下文开始的，要靠 README 和进度文件快速定位方向——这两个文件要把「做到哪了、下一步做什么」写清楚。
+- **锁文件泄漏**：Agent 异常退出后锁没有释放，其他 Agent 会一直认为该任务有人在做。需要能识别过期锁（`is_stale`）并由后来者回收。
+- **Agent 误杀运行自己的循环进程**：清理残留进程时，Agent 可能把承载自己的循环进程当成残留杀掉，导致自己中断。清理进程的操作要先确认进程归属。
+
+**三档差异表**
+
+| 维度 | Minimal | Professional | Enterprise |
+|------|---------|--------------|------------|
+| 是否支持 | 不支持 | 可选（2–3 个 Agent） | 完整支持 |
+| 隔离方式 | — | 各自的工作副本 | 各自的容器 + 工作副本 |
+| 协调方式 | — | 锁文件认领，无编排者 | 锁文件认领 + 可选的负责人角色 |
+| 进度跟踪 | — | 人工查看仓库中的进度文件 | 进度与锁状态进入看板 |
+
+依据：Anthropic《Building a C compiler with a team of parallel Claudes》（2026-02-05）；Claude Code 文档将 agent teams 标注为实验功能。
+
 ### 与 04 确定性验证的分工表
 
 Evaluator（推断型）与 `references/04-phase-agent-loop.md` 的 Verifier（计算型）不是竞争关系，而是**两级闸门**：先算后推，能算的不推。
@@ -545,6 +612,7 @@ Evaluator（推断型）与 `references/04-phase-agent-loop.md` 的 Verifier（�
 | 多 Agent 辩论 | 4–6x | 最高 | 高——多视角冲突会致命 | 安全审计、设计评审、关键决策 |
 | Evaluator（附加） | +1.5–2x 附加于 Generator | 高（补漏） | 高——自评会系统性漏判 | 主观维度无法代码化、需独立评审 |
 | 对抗式验证（附加） | +2–3x 附加于 Evaluator/Generator | 最高（证伪） | 最高——假阴性代价 > 假阳性 | 安全审计、关键决策、上线/回滚 |
+| 对等团队（拓扑 5，实验性） | 随 Agent 数量线性增长（N 个并行 Agent） | 提升并行吞吐，不提升单个产物的质量 | 中——依赖验证器能分开定位失败单元 | 大量相互独立的失败单元；无人值守的并行开发 |
 
 \* Token 倍率为**基于经验的估算**（相对 solo 基线），非实测基准；具体数值随模型、子任务粒度、few-shot 长度浮动。Evaluator 与对抗式验证是**附加倍率**——它们叠在某个生成拓扑之上，而非独立运行。
 
@@ -563,13 +631,14 @@ Evaluator（推断型）与 `references/04-phase-agent-loop.md` 的 Verifier（�
   - 缺陷便宜 → solo 或 Coordinator 足够
   - 缺陷中等 → Generator-Critic / Manager-Worker
   - 缺陷昂贵且主观 → Evaluator / 辩论 / 对抗式
+  - 目标是并行吞吐而非降低缺陷率 → 对等团队（实验性，见拓扑 5）
 ```
 
 ## 规模适配
 
 - **Minimal**：不支持多 Agent 拓扑。单 Agent 自检（不强制 Evaluator，缺陷成本由人工兜底）。
 - **Professional**：可选。通过 Coordinator 模式实现基础的 Manager-Worker；Generator-Critic 的 Critic 可作为轻量独立评审；Evaluator 仅用于关键产物。
-- **Enterprise**：完整支持四种拓扑（Manager-Worker / Generator-Critic / Debate / Evaluator）。包含 Agent 池管理、拓扑选择器、动态 Worker 扩缩；Evaluator 与对抗式验证作为默认推断型门禁叠加在计算型验证之后。
+- **Enterprise**：完整支持五种拓扑（Manager-Worker / Generator-Critic / Debate / Evaluator / 对等团队）。包含 Agent 池管理、拓扑选择器、动态 Worker 扩缩；Evaluator 与对抗式验证作为默认推断型门禁叠加在计算型验证之后；对等团队仍属实验性质，启用前须确认验证器能分开定位失败单元。
 
 ### Evaluator / 对抗式验证 的三级规模差异
 
@@ -601,4 +670,5 @@ Enterprise 级别：
   □ 子 Agent 间通过 Coordinator 通信，不直接交互
   □ Generator ≠ Critic ≠ Evaluator：三者必须是独立实例，禁止任何 self-verify / self-evaluate
   □ 计算型验证（compile/lint/test，见 references/04-phase-agent-loop.md）优先于 Evaluator；Evaluator 只补漏无法代码化的主观维度
+  □ 对等团队（拓扑 5，实验性）：任务认领必须经版本控制同步；新成员不继承他人对话记录，派任务时背景写全
 ```
