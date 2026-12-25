@@ -4,7 +4,7 @@
 预期行数: ~40行
 
 ## ⚠ AI构建提示
-根据用户需求生成以下内容:
+根据用户需求实现以下内容:
 1. 加载环境变量 (python-dotenv 或 os.environ)
 2. 创建 Agent 实例
 3. 进入交互式REPL循环 (while True + input())
@@ -13,19 +13,11 @@
 ⚠ 保持极简, 整个文件不超过 50 行
 """
 
-import os
 
-# TODO: 加载 .env 文件中的环境变量
-# from dotenv import load_dotenv
-# load_dotenv()
-
-# TODO: 导入 Agent 类
-# from agent import Agent
-
-def main():
+def main() -> None:
     """主入口"""
-    # TODO: 创建Agent并进入REPL循环
-    pass
+    raise NotImplementedError("AI: 加载 .env 中的环境变量，创建 Agent 实例并进入交互式 REPL 循环（while True + input()），把用户输入传给 agent.run() 并打印响应")
+
 
 if __name__ == "__main__":
     main()

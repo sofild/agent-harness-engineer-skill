@@ -4,7 +4,7 @@ LLM 重试模块
 预期行数: ~100行
 
 ## ⚠ AI构建提示
-根据用户需求生成以下内容:
+根据用户需求实现以下内容:
 1. RetryConfig dataclass - max_retries, base_delay, max_delay, backoff_factor, retryable_errors
 2. RetryPolicy 类:
    - 指数退避 (exponential backoff with jitter)
@@ -21,20 +21,38 @@ LLM 重试模块
 """
 
 from dataclasses import dataclass, field
-from typing import List, Optional, Set
-from enum import Enum
-import time
-import asyncio
+from enum import Enum, auto
+from typing import Any, Callable, Set
 
-# TODO: 实现重试策略
-# class CircuitState(Enum): ...
 
-# @dataclass
-# class RetryConfig: ...
+class CircuitState(Enum):
+    """熔断器状态"""
+    CLOSED = auto()
+    OPEN = auto()
+    HALF_OPEN = auto()
 
-# class RetryPolicy:
-#     def __init__(self, config: RetryConfig): ...
-#     async def execute(self, func, *args, **kwargs): ...
-#     def record_success(self): ...
-#     def record_failure(self): ...
-pass
+
+@dataclass
+class RetryConfig:
+    """重试配置"""
+    max_retries: int = 3
+    base_delay: float = 1.0
+    max_delay: float = 60.0
+    backoff_factor: float = 2.0
+    retryable_errors: Set[type] = field(default_factory=set)
+
+
+class RetryPolicy:
+    """重试策略与熔断器"""
+
+    def __init__(self, config: RetryConfig) -> None:
+        self.config = config
+
+    async def execute(self, func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+        raise NotImplementedError("AI: 按 references/08-core-concepts.md 的 ErrorKind 重试语义实现带 jitter 的指数退避：RateLimit 使用 Retry-After，ServerError 指数退避，Timeout 快速重试，AuthError 不重试；每次重试记录日志")
+
+    def record_success(self) -> None:
+        raise NotImplementedError("AI: 记录成功；熔断器处于 HALF_OPEN 且成功达到阈值时回到 CLOSED")
+
+    def record_failure(self) -> None:
+        raise NotImplementedError("AI: 记录失败；连续失败达到阈值时把熔断器置为 OPEN")

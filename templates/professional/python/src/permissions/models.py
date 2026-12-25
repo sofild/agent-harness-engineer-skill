@@ -4,7 +4,7 @@
 预期行数: ~120行
 
 ## ⚠ AI构建提示
-根据用户需求生成以下内容:
+根据用户需求实现以下内容:
 1. PermissionRule dataclass - path_pattern, allowed_operations, deny_operations, reason
 2. PermissionRequest dataclass - operation, path, tool_name
 3. PermissionResult enum - ALLOWED, DENIED, ASK_USER
@@ -16,34 +16,49 @@
 
 ⚠ 路径匹配需要支持 glob 模式
 ⚠ 默认拒绝 (deny by default), 显式允许
-⚠ 规则按优先级排序, 第一个匹配的规则生效
+⚠ 规则按优先级排序；逐级匹配且不短路，以 references/06-phase-permissions.md 为准
 """
 
 from dataclasses import dataclass, field
-from typing import List, Optional
 from enum import Enum, auto
-import fnmatch
+from typing import List
 
 
 class PermissionResult(Enum):
     """权限检查结果"""
-    # TODO: ALLOWED, DENIED, ASK_USER
+    ALLOWED = auto()
+    DENIED = auto()
+    ASK_USER = auto()
 
 
 @dataclass
 class PermissionRule:
     """权限规则"""
-    # TODO: path_pattern, allowed_operations, deny_operations, reason
+    path_pattern: str
+    allowed_operations: List[str] = field(default_factory=list)
+    deny_operations: List[str] = field(default_factory=list)
+    reason: str = ""
 
 
 @dataclass
 class PermissionRequest:
     """权限检查请求"""
-    # TODO: operation, path, tool_name
+    operation: str
+    path: str
+    tool_name: str
 
 
 class PermissionManager:
     """权限管理器"""
 
-    # TODO: 实现 add_rule(), check(), _match_path()
-    pass
+    def __init__(self) -> None:
+        self.rules: List[PermissionRule] = []
+
+    def add_rule(self, rule: PermissionRule) -> None:
+        raise NotImplementedError("AI: 以追加方式登记规则；运行时不得放宽已有的 deny 规则（references/06-phase-permissions.md）")
+
+    def check(self, request: PermissionRequest) -> PermissionResult:
+        raise NotImplementedError("AI: 按 references/06-phase-permissions.md 实现：默认拒绝、显式允许；规则按优先级排序（具体路径 > 通配符路径，deny > allow），逐级匹配且不短路")
+
+    def _match_path(self, path: str, pattern: str) -> bool:
+        raise NotImplementedError("AI: 先解析真实路径再做 glob 匹配；不要用字符串前缀判断")

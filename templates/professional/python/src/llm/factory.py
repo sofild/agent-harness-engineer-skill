@@ -4,7 +4,7 @@ LLM 客户端工厂模块
 预期行数: ~60行
 
 ## ⚠ AI构建提示
-根据用户需求生成以下内容:
+根据用户需求实现以下内容:
 1. LLMProvider enum - 支持的供应商列表 (ANTHROPIC, OPENAI, LOCAL 等)
 2. create_llm_client(provider, config) -> LLMClient 工厂函数:
    - 根据 provider 参数选择对应的客户端实现
@@ -17,15 +17,18 @@ LLM 客户端工厂模块
 """
 
 from enum import Enum
-from typing import Dict, Any
+from typing import Any, Dict
 
-# TODO: 导入 LLM 客户端接口
-# from .client import LLMClient
+from .client import LLMClient
 
-# TODO: 实现供应商枚举和工厂函数
-# class LLMProvider(Enum): ...
 
-# def create_llm_client(provider: str, config: Dict[str, Any]) -> LLMClient:
-#     """创建 LLM 客户端实例"""
-#     pass
-pass
+class LLMProvider(Enum):
+    """支持的供应商"""
+    ANTHROPIC = "anthropic"
+    OPENAI = "openai"
+    LOCAL = "local"
+
+
+def create_llm_client(provider: str, config: Dict[str, Any]) -> LLMClient:
+    """创建 LLM 客户端实例"""
+    raise NotImplementedError("AI: 按 references/02-phase-llm.md 实现 provider 到客户端类的映射；未知供应商时抛出明确错误，API 密钥只从环境变量读取")

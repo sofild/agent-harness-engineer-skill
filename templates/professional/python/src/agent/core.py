@@ -11,7 +11,7 @@ v4 升级: 融入 2026 年 Loop Engineering 技术
 - 技术5: 基础检查点 (每 5 轮文件存档)
 
 ## ⚠ AI构建提示
-根据用户需求生成以下内容:
+根据用户需求实现以下内容:
 1. AgentState dataclass - 字段:
    - messages: List[Dict] — 完整消息历史
    - turn_count: int — 当前轮次
@@ -66,19 +66,11 @@ v4 升级: 融入 2026 年 Loop Engineering 技术
 from typing import List, Dict, Any, Optional, Iterator, AsyncIterator, Literal
 from dataclasses import dataclass, field
 from enum import Enum, auto
-import time
-import asyncio
-import json
-import yaml
-import os
 
-# TODO: 导入其他模块
-# from ..llm.factory import create_llm_client
-# from ..llm.client import BaseLLMClient, Message, LLMResponse
-# from ..tools.registry import ToolRegistry
-# from ..permissions.models import PermissionManager
-# from .context import ContextManager
-# from .session import SessionManager
+from llm.client import LLMClient
+from tools.registry import ToolRegistry
+from permissions.models import PermissionManager
+from .context import ContextManager
 
 
 # ═══════════════════════════════════════════════════════════
@@ -109,26 +101,24 @@ class AgentStopReason(Enum):
 @dataclass
 class LoopConfig:
     """声明式循环配置 (Professional 简化版)"""
-    # TODO: 实现配置字段
-    # type: Literal["react", "plan-execute"] = "react"
-    # max_iterations: int = 50
-    # stop_conditions: List[Dict] = field(default_factory=list)
-    # models: Dict[str, Dict] = field(default_factory=dict)
-    # checkpoint_interval: int = 5
-    # guardrails: Optional[Dict] = None
-    pass
+    type: Literal["react", "plan-execute"] = "react"
+    max_iterations: int = 50
+    stop_conditions: List[Dict[str, Any]] = field(default_factory=list)
+    models: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    checkpoint_interval: int = 5
+    guardrails: Optional[Dict[str, Any]] = None
 
 
 class LoopConfigEngine:
     """根据 YAML 配置生成 Loop 运行时"""
-    # TODO: 实现配置引擎
-    # STRATEGIES = {
-    #     "react": "ReactLoop",
-    #     "plan-execute": "PlanExecuteLoop",
-    # }
-    # @classmethod
-    # def from_yaml(cls, config_path: str) -> "BaseLoop": ...
-    pass
+    STRATEGIES: Dict[str, str] = {
+        "react": "ReactLoop",
+        "plan-execute": "PlanExecuteLoop",
+    }
+
+    @classmethod
+    def from_yaml(cls, config_path: str) -> "BaseLoop":
+        raise NotImplementedError("AI: 读取 YAML 生成 LoopConfig，并按 STRATEGIES 选择循环策略；未知策略名时抛出明确错误")
 
 
 # ═══════════════════════════════════════════════════════════
@@ -138,24 +128,22 @@ class LoopConfigEngine:
 @dataclass
 class PlanStep:
     """执行计划中的单个步骤"""
-    # TODO: 实现步骤字段
-    # id: str
-    # description: str
-    # status: str = "pending"  # pending | running | success | failed
-    pass
+    id: str
+    description: str
+    status: str = "pending"  # pending | running | success | failed
 
 
 @dataclass
 class ExecutionPlan:
     """执行计划 (简化版, 无动态重规划)"""
-    # TODO: 实现计划字段
-    # steps: List[PlanStep]
-    # current_step_index: int = 0
-    pass
+    steps: List[PlanStep] = field(default_factory=list)
+    current_step_index: int = 0
 
 
 # ═══════════════════════════════════════════════════════════
 # v4 新增: 安全护栏子循环 (技术9 - 简化版)
+#
+# ⚠ 权威定义在 references/06-phase-permissions.md，本处只保留接口骨架。
 # ═══════════════════════════════════════════════════════════
 
 class SafetyVerdict(Enum):
@@ -170,19 +158,18 @@ class SafetyGuardLoop:
     - 行动前: 基础权限检查
     - 行动后: 敏感信息扫描
     """
-    # TODO: 实现简化版安全护栏
-    # def __init__(self):
-    #     self.blocked_tools: List[str] = ["rm", "drop", "delete"]
-    #     self.secret_patterns: List[str] = [...]  # 敏感信息正则
-    #
-    # async def pre_action_check(self, action: Dict, agent_state: Dict) -> SafetyVerdict:
-    #     """行动前检查: 工具名是否在黑名单中"""
-    #     ...
-    #
-    # async def post_action_audit(self, action: Dict, output: str) -> SafetyVerdict:
-    #     """行动后审计: 扫描输出中的敏感信息"""
-    #     ...
-    pass
+
+    def __init__(self) -> None:
+        self.blocked_tools: List[str] = ["rm", "drop", "delete"]
+        self.secret_patterns: List[str] = []  # AI: 在此填入敏感信息正则
+
+    async def pre_action_check(self, action: Dict[str, Any], agent_state: Dict[str, Any]) -> SafetyVerdict:
+        """行动前检查: 工具名是否在黑名单中"""
+        raise NotImplementedError("AI: 按 references/06-phase-permissions.md 实现：命中黑名单或权限拒绝时返回 BLOCK，并给出可注入给 Agent 的拒绝原因")
+
+    async def post_action_audit(self, action: Dict[str, Any], output: str) -> SafetyVerdict:
+        """行动后审计: 扫描输出中的敏感信息"""
+        raise NotImplementedError("AI: 按 references/06-phase-permissions.md 实现：用 secret_patterns 扫描输出，命中时返回 BLOCK")
 
 
 # ═══════════════════════════════════════════════════════════
@@ -192,28 +179,26 @@ class SafetyGuardLoop:
 @dataclass
 class AgentRunState:
     """Agent 运行时状态 — Professional 版 (v4)"""
-    # TODO: 实现状态字段
-    # status: AgentState = AgentState.IDLE
-    # messages: List[Dict[str, Any]] = field(default_factory=list)
-    # turn_count: int = 0
-    # max_turns: int = 50
-    # stopped: bool = False
-    # stop_reason: Optional[AgentStopReason] = None
-    # error_history: List[Dict] = field(default_factory=list)
-    #
-    # # 恢复标志
-    # has_attempted_reactive_compact: bool = False
-    # consecutive_errors: int = 0
-    # max_consecutive_errors: int = 3
-    #
-    # # 超时
-    # session_started_at: float = 0.0
-    # session_timeout_seconds: float = 600.0
-    #
-    # # v4 新增
-    # loop_config: Optional[LoopConfig] = None
-    # execution_plan: Optional[ExecutionPlan] = None
-    pass
+    status: AgentState = AgentState.IDLE
+    messages: List[Dict[str, Any]] = field(default_factory=list)
+    turn_count: int = 0
+    max_turns: int = 50
+    stopped: bool = False
+    stop_reason: Optional[AgentStopReason] = None
+    error_history: List[Dict[str, Any]] = field(default_factory=list)
+
+    # 恢复标志
+    has_attempted_reactive_compact: bool = False
+    consecutive_errors: int = 0
+    max_consecutive_errors: int = 3
+
+    # 超时
+    session_started_at: float = 0.0
+    session_timeout_seconds: float = 600.0
+
+    # v4 新增
+    loop_config: Optional[LoopConfig] = None
+    execution_plan: Optional[ExecutionPlan] = None
 
 
 # ═══════════════════════════════════════════════════════════
@@ -232,68 +217,65 @@ class AgentCore:
       - 护栏: 简化版 SafetyGuardLoop
     """
 
-    # TODO: 实现 __init__
-    # def __init__(
-    #     self,
-    #     llm_client: BaseLLMClient,      # Phase 2: 工厂创建
-    #     tool_registry: ToolRegistry,     # Phase 3: 含 Schema 验证
-    #     context_manager: ContextManager, # Phase 5: 四级压缩
-    #     permission_manager: PermissionManager,  # Phase 6
-    #     safety_guard: SafetyGuardLoop,   # v4: 安全护栏 (简化版)
-    #     loop_config: LoopConfig,         # v4: 声明式配置
-    # ): ...
+    def __init__(
+        self,
+        llm_client: LLMClient,
+        tool_registry: ToolRegistry,
+        context_manager: ContextManager,
+        permission_manager: PermissionManager,
+        safety_guard: SafetyGuardLoop,
+        loop_config: LoopConfig,
+    ) -> None:
+        raise NotImplementedError("AI: 保存注入的依赖，并初始化 AgentRunState")
 
-    # TODO: 实现主循环 run()
-    # async def run(self, user_input: str) -> AsyncIterator[str]:
-    #     """
-    #     Agent 主循环 (Professional v4)
-    #
-    #     前置检查:
-    #       - 轮次上限 → EXPIRED
-    #       - 会话超时 → EXPIRED
-    #
-    #     主循环体:
-    #       1. 轮次开始
-    #       2. 基础检查点 (每 5 轮文件存档)
-    #       3. 压缩管道
-    #       4. LLM 调用 (流式)
-    #       5. 处理 tool_use:
-    #          a. 声明式配置路由 (根据 loop_config.type 选择 react/plan-execute)
-    #          b. pre_action_check (安全护栏)
-    #          c. 工具分区执行 (只读并发, 写入串行)
-    #          d. post_action_audit (安全护栏)
-    #          e. CONTINUE-SITE-7: 正常工具执行完成
-    #       6. 处理纯文本: yield 给调用者, Stop Hook 检查
-    #
-    #     错误恢复 (8 个 Continue 站点):
-    #       - RateLimit → 指数退避重试
-    #       - TokenLimit → 截断历史消息
-    #       - ToolError → 注入错误信息继续
-    #       - AuthError → 停止
-    #       - Timeout → 重试
-    #       - ConnectionError → 重试
-    #       - UnknownError → 记录日志, 尝试继续
-    #       - VerificationFailure → CONTINUE-SITE-8: 注入 Verifier 反馈重试, 连续 3 次失败升级 replan / human_required
-    #     """
-    #     pass
+    async def run(self, user_input: str) -> AsyncIterator[str]:
+        """
+        Agent 主循环 (Professional v4)
 
-    # TODO: 实现辅助方法
-    # def _execute_tools(self, tool_calls: List) -> List:
-    #     """工具分区执行: 只读工具 (并发) vs 写入工具 (串行)"""
-    #     ...
-    #
-    # def _handle_error(self, error: Exception, turn: int) -> AgentStopReason:
-    #     """8种错误恢复策略"""
-    #     ...
-    #
-    # def _save_checkpoint(self):
-    #     """基础检查点: 每 5 轮文件存档"""
-    #     ...
-    #
-    # def reset(self):
-    #     """重置状态"""
-    #     ...
-    pass
+        前置检查:
+          - 轮次上限 → EXPIRED
+          - 会话超时 → EXPIRED
+
+        主循环体:
+          1. 轮次开始
+          2. 基础检查点 (每 5 轮文件存档)
+          3. 压缩管道
+          4. LLM 调用 (流式)
+          5. 处理 tool_use:
+             a. 声明式配置路由 (根据 loop_config.type 选择 react/plan-execute)
+             b. pre_action_check (安全护栏)
+             c. 工具分区执行 (只读并发, 写入串行)
+             d. post_action_audit (安全护栏)
+             e. CONTINUE-SITE-7: 正常工具执行完成
+          6. 处理纯文本: yield 给调用者, Stop Hook 检查
+
+        错误恢复 (8 个 Continue 站点):
+          - RateLimit → 指数退避重试
+          - TokenLimit → 截断历史消息
+          - ToolError → 注入错误信息继续
+          - AuthError → 停止
+          - Timeout → 重试
+          - ConnectionError → 重试
+          - UnknownError → 记录日志, 尝试继续
+          - VerificationFailure → CONTINUE-SITE-8: 注入 Verifier 反馈重试, 连续 3 次失败升级 replan / human_required
+        """
+        raise NotImplementedError("AI: 按本方法的文档字符串与 references/04-phase-agent-loop.md 实现永不退出的主循环")
+
+    def _execute_tools(self, tool_calls: List[Any]) -> List[Dict[str, Any]]:
+        """工具分区执行: 只读工具 (并发) vs 写入工具 (串行)"""
+        raise NotImplementedError("AI: 按 references/03-phase-tools.md 实现：只读工具并发、写入工具串行，执行前后分别调用安全护栏")
+
+    def _handle_error(self, error: Exception, turn: int) -> AgentStopReason:
+        """8种错误恢复策略"""
+        raise NotImplementedError("AI: 按 references/08-core-concepts.md 的 ErrorKind 与 references/04-phase-agent-loop.md 的 8 个 Continue 站点实现恢复策略")
+
+    def _save_checkpoint(self) -> None:
+        """基础检查点: 每 5 轮文件存档"""
+        raise NotImplementedError("AI: 按 references/13-long-running-session.md 把当前状态存档；落盘前先完成待写入的事件")
+
+    def reset(self) -> None:
+        """重置状态"""
+        raise NotImplementedError("AI: 重置 AgentRunState；has_attempted_reactive_compact 的重置规则以 references/04-phase-agent-loop.md 为准")
 
 
 # ═══════════════════════════════════════════════════════════

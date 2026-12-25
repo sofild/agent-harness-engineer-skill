@@ -4,7 +4,7 @@ LLM 客户端抽象接口
 预期行数: ~50行
 
 ## ⚠ AI构建提示
-根据用户需求生成以下内容:
+根据用户需求实现以下内容:
 1. Message dataclass - role, content, tool_calls, tool_call_id
 2. ToolCall dataclass - id, name, arguments
 3. LLMResponse dataclass - content, tool_calls, usage, finish_reason
@@ -20,7 +20,7 @@ LLM 客户端抽象接口
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import List, Dict, Any, Optional
+from typing import Any, Dict, List, Optional
 
 
 @dataclass
@@ -28,19 +28,25 @@ class Message:
     """标准化消息格式"""
     role: str
     content: Optional[str] = None
-    # TODO: tool_calls, tool_call_id
+    tool_calls: Optional[List["ToolCall"]] = None
+    tool_call_id: Optional[str] = None
 
 
 @dataclass
 class ToolCall:
     """标准化工具调用格式"""
-    # TODO: id, name, arguments
+    id: str
+    name: str
+    arguments: Dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
 class LLMResponse:
     """标准化 LLM 响应格式"""
-    # TODO: content, tool_calls, usage, finish_reason
+    content: Optional[str] = None
+    tool_calls: List[ToolCall] = field(default_factory=list)
+    usage: Dict[str, int] = field(default_factory=dict)
+    finish_reason: Optional[str] = None
 
 
 class LLMClient(ABC):
@@ -62,5 +68,4 @@ class LLMClient(ABC):
         Returns:
             LLMResponse: 包含文本响应或工具调用的标准化响应
         """
-        # TODO: AI 根据用户选择的供应商实现此接口
-        pass
+        raise NotImplementedError("AI: 按用户选择的供应商实现此接口，把供应商响应转换为统一的 LLMResponse（references/02-phase-llm.md）")

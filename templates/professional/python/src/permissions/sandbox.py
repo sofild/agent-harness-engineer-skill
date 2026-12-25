@@ -4,7 +4,7 @@
 预期行数: ~100行
 
 ## ⚠ AI构建提示
-根据用户需求生成以下内容:
+根据用户需求实现以下内容:
 1. SandboxConfig dataclass - allowed_dirs, max_file_size, timeout, network_enabled
 2. Sandbox 类:
    - execute(tool_call: ToolCall) -> ToolResult - 在受限环境中执行工具调用
@@ -20,23 +20,40 @@
 """
 
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import Any, Awaitable, List, Optional
+
+from llm.client import ToolCall
 
 
 @dataclass
 class SandboxConfig:
     """沙箱配置"""
-    # TODO: allowed_dirs, max_file_size, timeout, network_enabled
+    allowed_dirs: List[str] = field(default_factory=list)
+    max_file_size: int = 10 * 1024 * 1024
+    timeout: float = 30.0
+    network_enabled: bool = False
 
 
 @dataclass
 class ToolResult:
     """工具执行结果"""
-    # TODO: success, output, error, duration
+    success: bool = True
+    output: str = ""
+    error: Optional[str] = None
+    duration: float = 0.0
 
 
 class Sandbox:
     """沙箱执行环境"""
 
-    # TODO: 实现 execute(), _validate_path(), _set_timeout()
-    pass
+    def __init__(self, config: SandboxConfig) -> None:
+        self.config = config
+
+    async def execute(self, tool_call: ToolCall) -> ToolResult:
+        raise NotImplementedError("AI: 在受限环境中执行工具调用：所有文件操作先校验真实路径位于 allowed_dirs 内，用 asyncio.wait_for 做超时控制，并限制文件大小（references/12-sandbox-advanced.md）")
+
+    def _validate_path(self, path: str) -> bool:
+        raise NotImplementedError("AI: 解析真实路径后判断是否位于 allowed_dirs 之内；不要用字符串前缀判断")
+
+    async def _set_timeout(self, coro: Awaitable[Any]) -> Any:
+        raise NotImplementedError("AI: 用 asyncio.wait_for 为一次执行设置超时；超时按失败处理，不得放行")

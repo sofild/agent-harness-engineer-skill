@@ -4,7 +4,7 @@
 预期行数: ~150行
 
 ## ⚠ AI构建提示
-根据用户需求生成以下内容:
+根据用户需求实现以下内容:
 1. 使用 FastAPI 构建 API 服务
 2. 生命周期管理 (startup/shutdown 事件):
    - 初始化数据库连接池
@@ -23,23 +23,25 @@
 ⚠ 导入可观测性模块进行初始化
 """
 
-import os
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import Any, AsyncIterator
 
-# TODO: 导入框架和中间件
-# from fastapi import FastAPI, Depends, HTTPException
-# from fastapi.middleware.cors import CORSMiddleware
 
-# TODO: 导入核心模块
-# from agent.core import AgentCore
-# from agent.coordinator import AgentCoordinator
-# from observability.tracer import setup_tracing
-# from observability.metrics import setup_metrics
+@asynccontextmanager
+async def lifespan(app: Any) -> AsyncIterator[None]:
+    """应用生命周期管理"""
+    raise NotImplementedError("AI: 实现为生成器：startup 时初始化数据库连接池、Redis、OpenTelemetry 与 Prometheus；shutdown 时优雅关闭")
 
-# @asynccontextmanager
-# async def lifespan(app: FastAPI): ...
 
-# app = FastAPI(lifespan=lifespan)
-# TODO: 添加路由、中间件
-pass
+def create_app() -> "FastAPI":
+    """创建 FastAPI 应用"""
+    raise NotImplementedError("AI: 创建 FastAPI 应用并挂载 lifespan、中间件（JWT 认证、限流、请求日志、追踪、CORS）和路由：POST /chat、POST /agent/{agent_id}/run、GET /agent/{agent_id}/status、GET /health、GET /metrics")
+
+
+def main() -> None:
+    """主入口"""
+    raise NotImplementedError("AI: 用 uvicorn 启动 create_app() 返回的应用，主机与端口从环境变量读取")
+
+
+if __name__ == "__main__":
+    main()

@@ -10,7 +10,7 @@ v4 升级: 多 Agent 拓扑循环 (技术4)
 - 拓扑选择器: 根据任务类型自动选择合适拓扑
 
 ## ⚠ AI构建提示
-根据用户需求生成以下内容:
+根据用户需求实现以下内容:
 1. ManagerWorkerLoop 抽象类:
    - manage() → Manager 主循环 (AsyncGenerator[AgentEvent, None])
    - _decompose() → LLM 拆解主任务为子任务列表
@@ -27,7 +27,7 @@ v4 升级: 多 Agent 拓扑循环 (技术4)
    - _critic() → Critic: 低温度 (0.0-0.1), 严格评估, 返回 score + feedback
    内环结构:
      Generator → Critic → [PASS score>=0.9] → 输出
-                        → [FAIL] → Generator (带批评意见) → ...
+                  → [FAIL] → Generator (带批评意见) → ...
 
 3. DebateLoop 抽象类:
    - debate() → 辩论主循环
@@ -60,16 +60,12 @@ v4 升级: 多 Agent 拓扑循环 (技术4)
 ⚠ 多 Agent 辩论中, 每个 Expert 使用不同模型或温度以增加多样性
 """
 
-from typing import List, Dict, Any, Optional, AsyncIterator, Callable
 from dataclasses import dataclass, field
 from enum import Enum
-import asyncio
-import json
+from typing import Any, AsyncGenerator, Dict, List, Optional
 
-# TODO: 导入依赖
-# from ..llm.factory import create_llm_client
-# from ..llm.client import BaseLLMClient
-# from .core import AgentEvent, PlanStep, ExecutionPlan
+from llm.client import LLMClient
+from .core import AgentEvent
 
 
 # ═══════════════════════════════════════════════════════════
@@ -90,11 +86,13 @@ class TopologyType(Enum):
 
 class WorkerAgent:
     """Worker Agent —— 被 Manager 调度的子 Agent"""
-    # TODO: 实现 Worker Agent
-    # def __init__(self, agent_id: str, skills: List[str], llm_client: BaseLLMClient): ...
-    # async def execute(self, task: Dict) -> Dict: ...
-    #     """执行子任务, 返回 {"success": bool, "output": str, "summary": str}"""
-    pass
+
+    def __init__(self, agent_id: str, skills: List[str], llm_client: LLMClient) -> None:
+        raise NotImplementedError("AI: 保存 Worker 标识、技能列表与 LLM 客户端；子 Agent 从空白 messages 列表启动")
+
+    async def execute(self, task: Dict[str, Any]) -> Dict[str, Any]:
+        """执行子任务, 返回 {"success": bool, "output": str, "summary": str}"""
+        raise NotImplementedError("AI: 执行子任务，只把摘要作为 summary 返回给 Manager（references/09-multi-agent.md）")
 
 
 # ═══════════════════════════════════════════════════════════
@@ -111,31 +109,25 @@ class ManagerWorkerLoop:
     3. 收集结果, 评估质量
     4. 不满意则重新分配
     """
-    # TODO: 实现 ManagerWorkerLoop
-    # def __init__(self):
-    #     self.workers: Dict[str, WorkerAgent] = {}
-    #     self.task_queue: asyncio.Queue = asyncio.Queue()
-    #
-    # async def manage(self, main_task: str) -> AsyncGenerator[AgentEvent, None]:
-    #     """Manager 的主循环"""
-    #     # Step 1: 拆解任务
-    #     # Step 2: 分配循环 (支持重分配)
-    #     # Step 3: 质量评估
-    #     # Step 4: 不满意则重新分配 (最多 3 次)
-    #     ...
-    #
-    # async def _decompose(self, task: str) -> List[Dict]:
-    #     """LLM 拆解主任务为子任务列表"""
-    #     ...
-    #
-    # async def _select_worker(self, task: Dict) -> WorkerAgent:
-    #     """根据子任务特征选择最合适的 Worker (基于 skills 匹配、当前负载、历史成功率)"""
-    #     ...
-    #
-    # async def _evaluate(self, task: Dict, result: Dict) -> Dict:
-    #     """评估 Worker 结果, 返回 {"pass": bool, "feedback": str}"""
-    #     ...
-    pass
+
+    def __init__(self) -> None:
+        raise NotImplementedError("AI: 初始化 Worker 表与任务队列")
+
+    async def manage(self, main_task: str) -> AsyncGenerator[AgentEvent, None]:
+        """Manager 的主循环"""
+        raise NotImplementedError("AI: 拆解任务 → 分配 Worker（独立子任务可并行）→ 收集结果 → 质量评估；不满意则重新分配，最多 3 次，超过上限升级为人工处理")
+
+    async def _decompose(self, task: str) -> List[Dict[str, Any]]:
+        """LLM 拆解主任务为子任务列表"""
+        raise NotImplementedError("AI: 调用 LLM 把主任务拆解为可独立执行的子任务")
+
+    async def _select_worker(self, task: Dict[str, Any]) -> WorkerAgent:
+        """根据子任务特征选择最合适的 Worker (基于 skills 匹配、当前负载、历史成功率)"""
+        raise NotImplementedError("AI: 按 skills 匹配、当前负载与历史成功率选择 Worker；没有合适的 Worker 时升级为人工处理")
+
+    async def _evaluate(self, task: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, Any]:
+        """评估 Worker 结果, 返回 {"pass": bool, "feedback": str}"""
+        raise NotImplementedError("AI: 评估结果是否满足子任务要求，并给出具体反馈")
 
 
 # ═══════════════════════════════════════════════════════════
@@ -148,34 +140,27 @@ class GeneratorCriticLoop:
 
     内环结构:
     Generator → Critic → [PASS score>=0.9] → 输出
-                       → [FAIL] → Generator (带批评意见) → ...
+                 → [FAIL] → Generator (带批评意见) → ...
 
     三个角色各司其职, 形成质量迭代内环。
     """
-    # TODO: 实现 GeneratorCriticLoop
-    # def __init__(self):
-    #     self.max_rounds: int = 5
-    #
-    # async def generate(self, task: str, max_rounds: int = 5) -> AsyncGenerator[AgentEvent, None]:
-    #     """生成-批评-修正主循环"""
-    #     output = await self._generator(task)
-    #     for round_num in range(max_rounds):
-    #         critique = await self._critic(output, task)
-    #         if critique["score"] >= 0.9:
-    #             yield FinalResponseEvent(text=output)
-    #             return
-    #         output = await self._generator(task, previous_output=output, feedback=critique["feedback"])
-    #     yield FinalResponseEvent(text=output)  # 达到最大轮次
-    #
-    # async def _generator(self, task: str, previous_output: str = None, feedback: str = None) -> str:
-    #     """Generator: 高温度 (0.7-0.9), 鼓励创造性"""
-    #     ...
-    #
-    # async def _critic(self, output: str, task: str) -> Dict:
-    #     """Critic: 低温度 (0.0-0.1), 严格评估
-    #     返回: {"score": 0.0-1.0, "feedback": "specific issues"}"""
-    #     ...
-    pass
+
+    def __init__(self) -> None:
+        raise NotImplementedError("AI: 初始化最大轮次等参数")
+
+    async def generate(self, task: str, max_rounds: int = 5) -> AsyncGenerator[AgentEvent, None]:
+        """生成-批评-修正主循环"""
+        raise NotImplementedError("AI: Generator 生成 → Critic 评分；score >= 0.9 时 yield FinalResponseEvent 并结束，否则带反馈重新生成；达到最大轮次后输出当前结果")
+
+    async def _generator(
+        self, task: str, previous_output: Optional[str] = None, feedback: Optional[str] = None
+    ) -> str:
+        """Generator: 高温度 (0.7-0.9), 鼓励创造性"""
+        raise NotImplementedError("AI: 以高温度生成内容；有上一轮输出与反馈时据此修订")
+
+    async def _critic(self, output: str, task: str) -> Dict[str, Any]:
+        """Critic: 低温度 (0.0-0.1), 严格评估。返回 {"score": 0.0-1.0, "feedback": "specific issues"}"""
+        raise NotImplementedError("AI: 以低温度严格评估输出，返回 0 到 1 的分数与具体问题；Evaluator 与生成方相互独立（references/09-multi-agent.md）")
 
 
 # ═══════════════════════════════════════════════════════════
@@ -191,42 +176,29 @@ class DebateLoop:
     2. 互相审阅对方的回答, 提出反驳
     3. 多轮辩论后, Judge Agent 汇总裁决
     """
-    # TODO: 实现 DebateLoop
-    # def __init__(self):
-    #     self.num_experts: int = 3
-    #     self.max_rounds: int = 3
-    #
-    # async def debate(self, question: str, num_experts: int = 3, rounds: int = 3) -> AsyncGenerator[AgentEvent, None]:
-    #     """辩论主循环"""
-    #     # Round 1: 独立回答
-    #     answers = await asyncio.gather(*[
-    #         self._expert_answer(question, expert_id=i)
-    #         for i in range(num_experts)
-    #     ])
-    #     # Round 2-N: 互相辩论
-    #     for round_num in range(1, rounds):
-    #         responses = await asyncio.gather(*[
-    #             self._expert_rebut(question, answers[i],
-    #                 [a for j, a in enumerate(answers) if j != i], expert_id=i)
-    #             for i in range(num_experts)
-    #         ])
-    #         answers = responses
-    #     # 最终裁决
-    #     verdict = await self._judge(question, answers)
-    #     yield FinalResponseEvent(text=verdict)
-    #
-    # async def _expert_answer(self, question: str, expert_id: int) -> str:
-    #     """Expert 独立回答 (不同模型或温度以增加多样性)"""
-    #     ...
-    #
-    # async def _expert_rebut(self, question: str, my_answer: str, other_answers: List[str], expert_id: int) -> str:
-    #     """Expert 反驳其他专家"""
-    #     ...
-    #
-    # async def _judge(self, question: str, answers: List[str]) -> Dict:
-    #     """Judge 汇总裁决, 返回 {"verdict": str, "reasoning": str}"""
-    #     ...
-    pass
+
+    def __init__(self) -> None:
+        raise NotImplementedError("AI: 初始化 Expert 数量与最大轮次")
+
+    async def debate(
+        self, question: str, num_experts: int = 3, rounds: int = 3
+    ) -> AsyncGenerator[AgentEvent, None]:
+        """辩论主循环"""
+        raise NotImplementedError("AI: 第 1 轮让 Expert 并行独立回答，之后各轮互相反驳，最后由 Judge 汇总裁决并 yield FinalResponseEvent")
+
+    async def _expert_answer(self, question: str, expert_id: int) -> str:
+        """Expert 独立回答 (不同模型或温度以增加多样性)"""
+        raise NotImplementedError("AI: 每个 Expert 使用不同的模型或温度独立回答")
+
+    async def _expert_rebut(
+        self, question: str, my_answer: str, other_answers: List[str], expert_id: int
+    ) -> str:
+        """Expert 反驳其他专家"""
+        raise NotImplementedError("AI: 在看到其他专家回答的基础上提出反驳并给出新回答")
+
+    async def _judge(self, question: str, answers: List[str]) -> Dict[str, Any]:
+        """Judge 汇总裁决, 返回 {"verdict": str, "reasoning": str}"""
+        raise NotImplementedError("AI: 汇总各方回答给出裁决与理由")
 
 
 # ═══════════════════════════════════════════════════════════
@@ -235,29 +207,27 @@ class DebateLoop:
 
 class TopologySelector:
     """根据任务类型自动选择合适的多 Agent 拓扑"""
-    # TODO: 实现拓扑选择器
-    # TOPOLOGIES = {
-    #     TopologyType.MANAGER_WORKER: ManagerWorkerLoop,
-    #     TopologyType.GENERATOR_CRITIC: GeneratorCriticLoop,
-    #     TopologyType.DEBATE: DebateLoop,
-    # }
-    #
-    # @classmethod
-    # def select(cls, task: str, requirements: Dict) -> TopologyType:
-    #     """
-    #     选择流程:
-    #     1. 任务是否需要多视角? → 是 → DEBATE
-    #     2. 任务是否可分解为独立子任务? → 是 → MANAGER_WORKER
-    #     3. 输出质量要求高但不需要多视角? → 是 → GENERATOR_CRITIC
-    #     4. 其他情况 → 使用单 Agent 双层循环或 ReAct
-    #     """
-    #     ...
-    #
-    # @classmethod
-    # def create(cls, topology_type: TopologyType, **kwargs) -> Any:
-    #     """根据拓扑类型创建对应的循环实例"""
-    #     ...
-    pass
+    TOPOLOGIES: Dict[TopologyType, type] = {
+        TopologyType.MANAGER_WORKER: ManagerWorkerLoop,
+        TopologyType.GENERATOR_CRITIC: GeneratorCriticLoop,
+        TopologyType.DEBATE: DebateLoop,
+    }
+
+    @classmethod
+    def select(cls, task: str, requirements: Dict[str, Any]) -> TopologyType:
+        """
+        选择流程:
+        1. 任务是否需要多视角? → 是 → DEBATE
+        2. 任务是否可分解为独立子任务? → 是 → MANAGER_WORKER
+        3. 输出质量要求高但不需要多视角? → 是 → GENERATOR_CRITIC
+        4. 其他情况 → 使用单 Agent 双层循环或 ReAct
+        """
+        raise NotImplementedError("AI: 按文档字符串中的选择流程返回拓扑类型；需要多视角时才选择成本最高的辩论拓扑")
+
+    @classmethod
+    def create(cls, topology_type: TopologyType, **kwargs: Any) -> Any:
+        """根据拓扑类型创建对应的循环实例"""
+        raise NotImplementedError("AI: 按 TOPOLOGIES 实例化对应的循环；未知拓扑抛出明确错误")
 
 
 # ═══════════════════════════════════════════════════════════
@@ -266,13 +236,22 @@ class TopologySelector:
 
 class AgentCoordinator:
     """Agent 协调器 - 管理多个 Agent 实例"""
-    # TODO: 实现 AgentCoordinator (保留原有功能)
-    # def __init__(self, redis_url: str, pool_size: int = 10): ...
-    # async def submit(self, task: AgentTask) -> str: ...  # 返回 task_id
-    # async def get_result(self, task_id: str) -> Dict: ...
-    # async def cancel(self, task_id: str): ...
-    # async def get_pool_status(self) -> Dict: ...
-    pass
+
+    def __init__(self, redis_url: str, pool_size: int = 10) -> None:
+        raise NotImplementedError("AI: 连接 Redis 并初始化大小为 pool_size 的 Agent 池")
+
+    async def submit(self, task: "AgentTask") -> str:
+        """提交任务, 返回 task_id"""
+        raise NotImplementedError("AI: 把任务写入队列并返回 task_id")
+
+    async def get_result(self, task_id: str) -> Dict[str, Any]:
+        raise NotImplementedError("AI: 返回任务状态与结果；任务不存在时抛出明确错误")
+
+    async def cancel(self, task_id: str) -> None:
+        raise NotImplementedError("AI: 取消任务，正在运行的 Agent 需要优雅中断")
+
+    async def get_pool_status(self) -> Dict[str, Any]:
+        raise NotImplementedError("AI: 返回 Agent 池的容量与占用情况")
 
 
 # ═══════════════════════════════════════════════════════════

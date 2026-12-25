@@ -4,7 +4,7 @@
 预期行数: ~100行
 
 ## ⚠ AI构建提示
-根据用户需求生成以下内容:
+根据用户需求实现以下内容:
 1. Session dataclass - session_id, created_at, messages, metadata
 2. SessionManager 类
 3. create_session() - 生成 UUID, 初始化会话
@@ -17,24 +17,37 @@
 ⚠ 使用 uuid4 生成 session_id
 """
 
-from typing import List, Dict, Any, Optional
 from dataclasses import dataclass, field
 from datetime import datetime
-import uuid
+from typing import Any, Dict, List
 
-# TODO: 实现 Session dataclass 和 SessionManager
-# @dataclass
-# class Session:
-#     session_id: str
-#     created_at: datetime
-#     messages: List[Dict]
-#     metadata: Dict
 
-# class SessionManager:
-#     def create_session(self) -> Session: ...
-#     def add_message(self, session: Session, role: str, content: str): ...
-#     def get_history(self, session: Session, limit: int = 50) -> List[Dict]: ...
-#     def save(self, session: Session): ...
-#     def load(self, session_id: str) -> Session: ...
-#     def list_sessions(self) -> List[Dict]: ...
-pass
+@dataclass
+class Session:
+    """会话"""
+    session_id: str
+    created_at: datetime
+    messages: List[Dict[str, Any]] = field(default_factory=list)
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+class SessionManager:
+    """会话管理器"""
+
+    def create_session(self) -> Session:
+        raise NotImplementedError("AI: 用 uuid4 生成 session_id 并初始化会话")
+
+    def add_message(self, session: Session, role: str, content: str) -> None:
+        raise NotImplementedError("AI: 把消息追加到 session.messages；需要落盘时，事件 schema 以 references/13-long-running-session.md 为准")
+
+    def get_history(self, session: Session, limit: int = 50) -> List[Dict[str, Any]]:
+        raise NotImplementedError("AI: 返回最近 limit 条格式化历史")
+
+    def save(self, session: Session) -> None:
+        raise NotImplementedError("AI: 把会话 JSON 序列化到用户目录下的会话文件（如 ~/.agent/sessions/）")
+
+    def load(self, session_id: str) -> Session:
+        raise NotImplementedError("AI: 按 session_id 读取并反序列化会话")
+
+    def list_sessions(self) -> List[Dict[str, Any]]:
+        raise NotImplementedError("AI: 列出所有已保存会话的摘要")

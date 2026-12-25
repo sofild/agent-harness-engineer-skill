@@ -38,6 +38,8 @@ v5 做三类改动：吸收 2026 年下半年的新实践，纠正过时的协�
 - 明确超时放行的边界：人工审批类断点可放行，护栏与 Hook 超时一律拒绝。
 - `README.md` 的权限模式描述改为 5 种；`examples/README.md` 对目录内容的描述与实际一致。
 - 示例与模板同步：`examples/nodejs/src` 与 `tests` 中 v3 遗留的可运行实现改回骨架，删除误放的 `requirements.txt`；Continue 站点数量统一为 8 个。
+- Python 示例与模板骨架化：`templates/` 下全部 34 个 Python 文件与 `examples/python/src` 下 2 个旧式文件，由"注释掉的签名 + `pass`"改为真实方法签名、类型注解加 `raise NotImplementedError("AI: ...")`，dataclass 与枚举还原为真实字段；修复 `examples/python/src/tools/file_tools.py` 模块文档字符串未闭合导致的语法错误。
+- 导入布局修正：`examples/python/src` 与 `templates/` 中 `agent`、`tools`、`permissions` 等目录下向上两级的相对导入（`from ..llm...`）会逃出顶层包，统一改为与 `main.py` 一致的顶层包名导入；`llm/providers` 内的包内相对导入保持不变。
 
 ---
 
