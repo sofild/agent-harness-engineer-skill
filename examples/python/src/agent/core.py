@@ -13,7 +13,7 @@ v4 升级: 从简单 ReAct 升级为融合 2026 Loop Engineering 技术的完整
 ## ⚠ AI构建提示
 根据用户需求生成以下内容:
 1. 升级为 while True 永不退出循环 (当前在首次工具调用后直接返回)
-2. 添加 7 个 Continue 站点错误恢复
+2. 添加 8 个 Continue 站点错误恢复
 3. 添加状态机 (AgentState 枚举: IDLE/RUNNING/EXPIRED/ERROR)
 4. 集成轻量图配置引擎 (LoopConfig — 支持 React/Plan-Execute 切换)
 5. 集成双层循环 (DualLoopAgent — 含动态重规划)
@@ -248,7 +248,7 @@ class AgentCore:
     #     ...
     #
     # def _handle_error(self, error: Exception, turn: int) -> AgentStopReason:
-    #     """7种错误恢复策略"""
+    #     """8种错误恢复策略"""
     #     ...
     #
     # def _backoff_delay(self) -> float:

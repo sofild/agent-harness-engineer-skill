@@ -1,67 +1,62 @@
 /**
  * ============================================
- * 类型: 核心框架
+ * 类型: 教学参考（骨架）
  * 模块: tools.registry
- * 说明: 工具注册表，管理所有可用工具
- * 修改建议: 如需添加新工具，调用register方法
+ * 说明: 工具注册表骨架（方法体为 AI 构建提示，禁止直接复制）
  * ============================================
+ */
 
 class ToolRegistry {
   constructor() {
     this.tools = new Map();
   }
-  
+
+  /**
+   * 注册一个工具。
+   * @param {string} name
+   * @param {string} description
+   * @param {object} inputSchema - JSON Schema
+   * @param {(input: object) => any} handler
+   * @param {boolean} isConcurrencySafe - 只读工具可并发执行
+   * @returns {void}
+   */
   register(name, description, inputSchema, handler, isConcurrencySafe = false) {
-    this.tools.set(name, {
-      name,
-      description,
-      inputSchema,
-      handler,
-      isConcurrencySafe
-    });
-    console.log(`Registered tool: ${name}`);
+    throw new Error("AI: 按 references/03-phase-tools.md 登记工具并校验 JSON Schema；注册顺序保持稳定，以维持提示缓存前缀。");
   }
-  
+
+  /**
+   * 返回提供给模型的工具定义列表。
+   * @returns {object[]}
+   */
   getDefinitions() {
-    return Array.from(this.tools.values()).map(tool => ({
-      type: 'custom',
-      name: tool.name,
-      description: tool.description,
-      input_schema: tool.inputSchema
-    }));
+    throw new Error("AI: 把已注册工具转换为模型可用的定义（名称、描述、input_schema），顺序与注册顺序一致。");
   }
-  
+
+  /**
+   * 执行工具。
+   * @param {string} name
+   * @param {object} inputData
+   * @returns {any}
+   */
   execute(name, inputData) {
-    if (!this.tools.has(name)) {
-      throw new Error(`Unknown tool: ${name}`);
-    }
-    
-    const tool = this.tools.get(name);
-    console.log(`Executing tool: ${name}`);
-    
-    try {
-      return tool.handler(inputData);
-    } catch (error) {
-      console.error(`Tool execution failed: ${name} - ${error.message}`);
-      throw error;
-    }
+    throw new Error("AI: 未知工具返回明确错误；执行前按 Schema 校验参数；失败按 references/08-core-concepts.md 的 ErrorKind 分类后抛出。");
   }
-  
+
+  /**
+   * 列出已注册工具的名称。
+   * @returns {string[]}
+   */
   listTools() {
-    return Array.from(this.tools.keys());
+    throw new Error("AI: 返回已注册工具的名称列表。");
   }
-  
+
+  /**
+   * 返回工具元信息。
+   * @param {string} name
+   * @returns {{name: string, description: string, isConcurrencySafe: boolean}}
+   */
   getToolInfo(name) {
-    if (!this.tools.has(name)) {
-      throw new Error(`Unknown tool: ${name}`);
-    }
-    
-    const tool = this.tools.get(name);
-    return {
-      name: tool.name,
-      description: tool.description,
-      isConcurrencySafe: tool.isConcurrencySafe
-    };
+    throw new Error("AI: 返回工具元信息；未知工具抛出明确错误。");
   }
 }
 

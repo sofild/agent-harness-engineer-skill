@@ -12,7 +12,7 @@ Agent 核心测试
 5. 使用 pytest-asyncio 进行异步测试 (如果需要)
 
 ⚠ 使用 mock 模拟 LLM 客户端, 避免真实 API 调用
-⚠ 测试应覆盖 7 个 Continue 站点
+⚠ 测试应覆盖 8 个 Continue 站点
 ⚠ 使用 conftest.py 定义共享 fixtures (如有多个测试文件)
 """
 

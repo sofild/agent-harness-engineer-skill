@@ -37,9 +37,9 @@ v4 升级: 融入 2026 年 Loop Engineering 技术
       - 权限检查 → 工具执行 (分区: 只读并发, 写入串行) → 结果回传
       - v4: 行动后审计 (safety_guard.post_action_audit)
    e. 如果是文本响应: yield 给调用者, Stop Hook 检查
-   f. 错误恢复: 7个Continue站点
+   f. 错误恢复: 8个Continue站点
 4. _execute_tools() - 工具分区执行 (只读工具并发, 写入工具串行)
-5. _handle_error() - 7种错误恢复策略:
+5. _handle_error() - 8种错误恢复策略:
    - RateLimit → 指数退避重试
    - TokenLimit → 截断历史消息
    - ToolError → 注入错误信息继续
@@ -47,6 +47,7 @@ v4 升级: 融入 2026 年 Loop Engineering 技术
    - Timeout → 重试
    - ConnectionError → 重试
    - UnknownError → 记录日志, 尝试继续
+   - VerificationFailure → CONTINUE-SITE-8: 注入 Verifier 反馈重试, 连续 3 次失败升级 replan / human_required
 
 ⚠ 与 Enterprise 版本的差异:
   - 四状态机 (idle/running/expired/error, 无 PAUSED)
@@ -226,7 +227,7 @@ class AgentCore:
     架构约束:
       - 状态: 单一 AgentRunState 实例
       - 输出: AsyncGenerator 流式 yield 事件
-      - 恢复: 7个 continue 站点
+      - 恢复: 8个 continue 站点
       - 配置: 支持从 LoopConfig 声明式加载
       - 护栏: 简化版 SafetyGuardLoop
     """
@@ -264,7 +265,7 @@ class AgentCore:
     #          e. CONTINUE-SITE-7: 正常工具执行完成
     #       6. 处理纯文本: yield 给调用者, Stop Hook 检查
     #
-    #     错误恢复 (7 个 Continue 站点):
+    #     错误恢复 (8 个 Continue 站点):
     #       - RateLimit → 指数退避重试
     #       - TokenLimit → 截断历史消息
     #       - ToolError → 注入错误信息继续
@@ -272,6 +273,7 @@ class AgentCore:
     #       - Timeout → 重试
     #       - ConnectionError → 重试
     #       - UnknownError → 记录日志, 尝试继续
+    #       - VerificationFailure → CONTINUE-SITE-8: 注入 Verifier 反馈重试, 连续 3 次失败升级 replan / human_required
     #     """
     #     pass
 
@@ -281,7 +283,7 @@ class AgentCore:
     #     ...
     #
     # def _handle_error(self, error: Exception, turn: int) -> AgentStopReason:
-    #     """7种错误恢复策略"""
+    #     """8种错误恢复策略"""
     #     ...
     #
     # def _save_checkpoint(self):

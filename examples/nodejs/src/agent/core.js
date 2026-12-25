@@ -1,15 +1,18 @@
 /**
  * ============================================
- * 类型: 核心框架
+ * 类型: 教学参考（骨架）
  * 模块: agent.core
- * 说明: Agent核心循环实现
- * 修改建议: 如需扩展，继承AgentCore类或注册Hook
+ * 说明: Agent 核心循环骨架（方法体为 AI 构建提示，禁止直接复制）
  * ============================================
+ */
 
 const { createLLMClient } = require('../llm/factory');
 const { ToolRegistry } = require('../tools/registry');
 
 class AgentCore {
+  /**
+   * @param {object} llmConfig - provider / model / maxTokens / temperature
+   */
   constructor(llmConfig) {
     this.llmClient = createLLMClient(llmConfig);
     this.model = llmConfig.model || 'default';
@@ -20,78 +23,31 @@ class AgentCore {
       maxTurns: 50,
       stopped: false
     };
-    this._registerDefaultTools();
   }
-  
+
+  /**
+   * 注册默认工具。
+   * @returns {void}
+   */
   _registerDefaultTools() {
-    const { FileTools } = require('../tools/file_tools');
-    const { NetworkTools } = require('../tools/network_tools');
-    
-    const fileTools = new FileTools();
-    const networkTools = new NetworkTools();
-    
-    this.tools.register('read_file', '读取文件内容', fileTools.readFileSchema, fileTools.readFile.bind(fileTools));
-    this.tools.register('write_file', '写入文件内容', fileTools.writeFileSchema, fileTools.writeFile.bind(fileTools));
-    this.tools.register('list_files', '列出文件', fileTools.listFilesSchema, fileTools.listFiles.bind(fileTools));
-    this.tools.register('web_fetch', '获取网页内容', networkTools.webFetchSchema, networkTools.webFetch.bind(networkTools));
-    this.tools.register('http_request', '发送HTTP请求', networkTools.httpRequestSchema, networkTools.httpRequest.bind(networkTools));
+    throw new Error("AI: 按 references/03-phase-tools.md 注册少而精的工具（文件读写、目录列表、网络），每个工具带 JSON Schema 与只读/写入标记；不要照搬任何现成的工具清单。");
   }
-  
-  async run(userInput) {
-    this.state.messages.push({ role: 'user', content: userInput });
-    this.state.turnCount++;
-    
-    if (this.state.turnCount > this.state.maxTurns) {
-      return 'Error: Maximum turns reached';
-    }
-    
-    try {
-      const response = await this.llmClient.chat(
-        this.state.messages,
-        this.tools.getDefinitions()
-      );
-      
-      if (response.toolCalls && response.toolCalls.length > 0) {
-        const toolResults = [];
-        for (const toolCall of response.toolCalls) {
-          try {
-            const result = this.tools.execute(toolCall.name, toolCall.arguments);
-            toolResults.push({
-              toolUseId: toolCall.id,
-              content: String(result)
-            });
-          } catch (error) {
-            toolResults.push({
-              toolUseId: toolCall.id,
-              content: `Error: ${error.message}`,
-              isError: true
-            });
-          }
-        }
-        
-        this.state.messages.push({
-          role: 'user',
-          content: JSON.stringify(toolResults)
-        });
-        
-        return `Tool results: ${JSON.stringify(toolResults)}`;
-      }
-      
-      return response.content;
-    } catch (error) {
-      console.error('LLM call failed:', error);
-      return `Error: ${error.message}`;
-    }
+
+  /**
+   * Agent 主循环，逐事件流式输出。
+   * @param {string} userInput
+   * @returns {AsyncGenerator<object>}
+   */
+  async *run(userInput) {
+    throw new Error("AI: 按 references/04-phase-agent-loop.md 实现永不退出的主循环：8 个 Continue 站点、轮次上限与会话超时检查、工具执行前后的安全护栏（references/06-phase-permissions.md）。");
   }
-  
+
+  /**
+   * 重置运行状态。
+   * @returns {void}
+   */
   reset() {
-    this.state = {
-      messages: [],
-      turnCount: 0,
-      maxTurns: 50,
-      stopped: false
-    };
-    console.log('Agent state reset');
+    throw new Error("AI: 重置 messages / turnCount / stopped；如已接入会话持久化，按 references/13-long-running-session.md 处理。");
   }
 }
 

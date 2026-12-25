@@ -1,13 +1,10 @@
 /**
  * ============================================
- * 类型: 核心框架
+ * 类型: 教学参考（骨架）
  * 模块: tools.file_tools
- * 说明: 文件操作工具实现
- * 修改建议: 如需扩展，添加新的工具方法并注册
+ * 说明: 文件操作工具骨架（方法体为 AI 构建提示，禁止直接复制）
  * ============================================
-
-const fs = require('fs');
-const path = require('path');
+ */
 
 class FileTools {
   constructor() {
@@ -20,7 +17,7 @@ class FileTools {
       },
       required: ['path']
     };
-    
+
     this.writeFileSchema = {
       type: 'object',
       properties: {
@@ -29,7 +26,7 @@ class FileTools {
       },
       required: ['path', 'content']
     };
-    
+
     this.listFilesSchema = {
       type: 'object',
       properties: {
@@ -40,72 +37,32 @@ class FileTools {
       required: ['path']
     };
   }
-  
+
+  /**
+   * 读取文件的指定行范围。
+   * @param {{path: string, offset?: number, limit?: number}} inputData
+   * @returns {string}
+   */
   readFile(inputData) {
-    const filePath = inputData.path;
-    const offset = inputData.offset || 1;
-    const limit = inputData.limit || 2000;
-    
-    try {
-      const content = fs.readFileSync(filePath, 'utf-8');
-      const lines = content.split('\n');
-      const start = Math.max(0, offset - 1);
-      const end = Math.min(start + limit, lines.length);
-      return lines.slice(start, end).join('\n');
-    } catch (error) {
-      return `Error: ${error.message}`;
-    }
+    throw new Error("AI: 按 references/03-phase-tools.md 实现带 offset / limit 的文件读取；读取前必须通过路径白名单校验（references/06-phase-permissions.md），大文件做截断。");
   }
-  
+
+  /**
+   * 写入文件。
+   * @param {{path: string, content: string}} inputData
+   * @returns {string}
+   */
   writeFile(inputData) {
-    const filePath = inputData.path;
-    const content = inputData.content;
-    
-    try {
-      const dir = path.dirname(filePath);
-      if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-      }
-      fs.writeFileSync(filePath, content, 'utf-8');
-      return `Successfully wrote to ${filePath}`;
-    } catch (error) {
-      return `Error: ${error.message}`;
-    }
+    throw new Error("AI: 实现写入前的路径白名单校验与写入后审计；优先使用可逆的编辑方式而不是整文件覆盖（references/06-phase-permissions.md）。");
   }
-  
+
+  /**
+   * 列出目录内容。
+   * @param {{path: string, recursive?: boolean, pattern?: string}} inputData
+   * @returns {string[]}
+   */
   listFiles(inputData) {
-    const dirPath = inputData.path;
-    const recursive = inputData.recursive || false;
-    const pattern = inputData.pattern;
-    
-    try {
-      if (recursive) {
-        const results = [];
-        const walk = (dir) => {
-          const items = fs.readdirSync(dir);
-          for (const item of items) {
-            const fullPath = path.join(dir, item);
-            const stat = fs.statSync(fullPath);
-            if (stat.isDirectory()) {
-              walk(fullPath);
-            } else {
-              if (!pattern || item.match(pattern)) {
-                results.push(fullPath);
-              }
-            }
-          }
-        };
-        walk(dirPath);
-        return results;
-      } else {
-        return fs.readdirSync(dirPath).filter(item => {
-          if (!pattern) return true;
-          return item.match(pattern);
-        });
-      }
-    } catch (error) {
-      return [`Error: ${error.message}`];
-    }
+    throw new Error("AI: 实现目录列表与可选的递归遍历；先做路径白名单校验，并限制返回条数，避免把大目录灌进上下文。");
   }
 }
 

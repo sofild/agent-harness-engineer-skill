@@ -1,45 +1,21 @@
 /**
- * 测试Agent核心功能
+ * 测试 Agent 核心功能（骨架：用例体为 AI 构建提示）
  */
 
 const { AgentCore } = require('../src/agent/core');
 
-// 模拟LLM客户端
-class MockLLMClient {
-  constructor() {
-      throw new Error("AI: constructor");
-  }
-  
-  async chat(messages, tools) {
-      throw new Error("AI: chat");
-  }
-  
-  validateConfig() {
-      throw new Error("AI: validateConfig");
-  }
-}
-
 describe('AgentCore', () => {
   let agent;
-  
+
   beforeEach(() => {
-    agent = new AgentCore({
-      provider: 'anthropic',
-      model: 'test-model',
-      apiKey: 'test-key'
-    });
-    agent.llmClient = new MockLLMClient();
+    throw new Error("AI: 构造 AgentCore，并把 llmClient 替换为不发起真实请求的 mock 客户端。");
   });
-  
+
   test('should run agent', async () => {
-    const result = await agent.run('Hello');
-    expect(result).toBe('Test response');
+    throw new Error("AI: 用 mock LLM 客户端驱动 agent.run()，断言流式输出与工具调用结果；断言思路参考 references/15-evaluation.md 的轨迹断言。");
   });
-  
+
   test('should reset agent state', () => {
-    agent.state.messages.push({ role: 'user', content: 'test' });
-    agent.reset();
-    expect(agent.state.messages).toHaveLength(0);
-    expect(agent.state.turnCount).toBe(0);
+    throw new Error("AI: 断言 reset() 之后 messages 为空、turnCount 归零。");
   });
 });

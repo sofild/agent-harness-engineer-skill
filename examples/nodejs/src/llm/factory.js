@@ -1,36 +1,18 @@
 /**
  * ============================================
- * 类型: 核心框架
+ * 类型: 教学参考（骨架）
  * 模块: llm.factory
- * 说明: LLM客户端工厂函数
- * 修改建议: 如需添加新供应商，在providers对象中添加
+ * 说明: LLM 客户端工厂函数骨架（方法体为 AI 构建提示，禁止直接复制）
  * ============================================
+ */
 
-const { AnthropicClient } = require('./providers/anthropic');
-const { OpenAIClient } = require('./providers/openai');
-const { LocalClient } = require('./providers/local');
-
+/**
+ * 按配置创建 LLM 客户端。
+ * @param {object} config - 含 provider 字段（anthropic / openai / azure / local）
+ * @returns {import('./client').LLMClient}
+ */
 function createLLMClient(config) {
-  const provider = (config.provider || 'anthropic').toLowerCase();
-  
-  const providers = {
-    anthropic: AnthropicClient,
-    openai: OpenAIClient,
-    azure: OpenAIClient,
-    local: LocalClient
-  };
-  
-  if (!providers[provider]) {
-    throw new Error(`Unknown provider: ${provider}. Supported: ${Object.keys(providers).join(', ')}`);
-  }
-  
-  const client = new providers[provider](config);
-  
-  if (!client.validateConfig()) {
-    throw new Error(`Invalid configuration for provider: ${provider}`);
-  }
-  
-  return client;
+  throw new Error("AI: 按 references/02-phase-llm.md 实现 provider 到客户端类的映射（anthropic / openai / azure / local），未知供应商时抛出明确错误；强弱模型路由另见同一文档的 ModelRouter。");
 }
 
 module.exports = { createLLMClient };

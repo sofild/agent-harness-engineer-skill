@@ -1,65 +1,36 @@
 /**
  * ============================================
- * 类型: 核心框架
+ * 类型: 教学参考（骨架）
  * 模块: llm.providers.anthropic
- * 说明: Anthropic Claude客户端实现
- * 修改建议: 如需扩展，继承AnthropicClient并覆盖方法
+ * 说明: Anthropic 客户端骨架（方法体为 AI 构建提示，禁止直接复制）
  * ============================================
+ */
 
-const Anthropic = require('@anthropic-ai/sdk');
-const { LLMClient, ToolCall, LLMResponse } = require('../client');
+const { LLMClient } = require('../client');
 
 class AnthropicClient extends LLMClient {
+  /**
+   * @param {object} config - apiKey / baseUrl / model / maxTokens / temperature
+   */
   constructor(config) {
     super(config);
-    this.client = new Anthropic({
-      apiKey: config.apiKey,
-      baseURL: config.baseUrl
-    });
+    this.client = null; // AI: 在此创建 SDK 客户端，apiKey 只来自环境变量
   }
-  
+
+  /**
+   * @param {import('../client').Message[]} messages
+   * @param {object[]} tools
+   * @returns {Promise<import('../client').LLMResponse>}
+   */
   async chat(messages, tools) {
-    const anthropicMessages = messages.map(msg => ({
-      role: msg.role,
-      content: msg.content
-    }));
-    
-    const response = await this.client.messages.create({
-      model: this.model,
-      max_tokens: this.maxTokens,
-      temperature: this.temperature,
-      messages: anthropicMessages,
-      tools: tools || []
-    });
-    
-    let content = '';
-    const toolCalls = [];
-    
-    for (const block of response.content) {
-      if (block.type === 'text') {
-        content += block.text;
-      } else if (block.type === 'tool_use') {
-        toolCalls.push(new ToolCall(
-          block.id,
-          block.name,
-          block.input
-        ));
-      }
-    }
-    
-    return new LLMResponse(
-      content,
-      toolCalls,
-      {
-        promptTokens: response.usage.input_tokens,
-        completionTokens: response.usage.output_tokens
-      },
-      response.model
-    );
+    throw new Error("AI: 按 references/02-phase-llm.md 调用 Anthropic Messages API，把文本块与 tool_use 块转换为统一的 LLMResponse（含 usage）。");
   }
-  
+
+  /**
+   * @returns {boolean}
+   */
   validateConfig() {
-    return !!this.config.apiKey;
+    throw new Error("AI: 校验 apiKey 与 model 是否齐全。");
   }
 }
 

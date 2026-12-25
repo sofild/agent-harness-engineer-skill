@@ -1,64 +1,36 @@
 /**
  * ============================================
- * 类型: 核心框架
+ * 类型: 教学参考（骨架）
  * 模块: llm.providers.openai
- * 说明: OpenAI GPT客户端实现
- * 修改建议: 如需扩展，继承OpenAIClient并覆盖方法
+ * 说明: OpenAI 客户端骨架（方法体为 AI 构建提示，禁止直接复制）
  * ============================================
+ */
 
-const OpenAI = require('openai');
-const { LLMClient, ToolCall, LLMResponse } = require('../client');
+const { LLMClient } = require('../client');
 
 class OpenAIClient extends LLMClient {
+  /**
+   * @param {object} config - apiKey / baseUrl / model / maxTokens / temperature（Azure 也使用此客户端）
+   */
   constructor(config) {
     super(config);
-    this.client = new OpenAI({
-      apiKey: config.apiKey,
-      baseURL: config.baseUrl
-    });
+    this.client = null; // AI: 在此创建 SDK 客户端，apiKey 只来自环境变量
   }
-  
+
+  /**
+   * @param {import('../client').Message[]} messages
+   * @param {object[]} tools
+   * @returns {Promise<import('../client').LLMResponse>}
+   */
   async chat(messages, tools) {
-    const openaiMessages = messages.map(msg => ({
-      role: msg.role,
-      content: msg.content
-    }));
-    
-    const response = await this.client.chat.completions.create({
-      model: this.model,
-      max_tokens: this.maxTokens,
-      temperature: this.temperature,
-      messages: openaiMessages,
-      tools: tools || []
-    });
-    
-    const message = response.choices[0].message;
-    const content = message.content || '';
-    const toolCalls = [];
-    
-    if (message.tool_calls) {
-      for (const tc of message.tool_calls) {
-        toolCalls.push(new ToolCall(
-          tc.id,
-          tc.function.name,
-          JSON.parse(tc.function.arguments)
-        ));
-      }
-    }
-    
-    return new LLMResponse(
-      content,
-      toolCalls,
-      {
-        promptTokens: response.usage.prompt_tokens,
-        completionTokens: response.usage.completion_tokens
-      },
-      response.model
-    );
+    throw new Error("AI: 按 references/02-phase-llm.md 调用 Chat Completions 接口，把 message.content 与 tool_calls（arguments 需 JSON 解析）转换为统一的 LLMResponse（含 usage）。");
   }
-  
+
+  /**
+   * @returns {boolean}
+   */
   validateConfig() {
-    return !!this.config.apiKey;
+    throw new Error("AI: 校验 apiKey 与 model 是否齐全。");
   }
 }
 

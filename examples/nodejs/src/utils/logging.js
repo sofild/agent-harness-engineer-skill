@@ -1,52 +1,18 @@
 /**
  * ============================================
- * 类型: 核心框架
+ * 类型: 教学参考（骨架）
  * 模块: utils.logging
- * 说明: 日志配置
- * 修改建议: 如需扩展，修改日志格式或添加新的handler
+ * 说明: 日志配置骨架（方法体为 AI 构建提示，禁止直接复制）
  * ============================================
+ */
 
-const fs = require('fs');
-const path = require('path');
-
+/**
+ * 初始化日志。
+ * @param {'debug'|'info'|'warn'|'error'} level
+ * @returns {{debug: Function, info: Function, warn: Function, error: Function}}
+ */
 function setupLogging(level = 'info') {
-  const logDir = path.join(process.cwd(), 'logs');
-  if (!fs.existsSync(logDir)) {
-    fs.mkdirSync(logDir, { recursive: true });
-  }
-  
-  // 简单的日志实现
-  const levels = {
-    debug: 0,
-    info: 1,
-    warn: 2,
-    error: 3
-  };
-  
-  const currentLevel = levels[level] || 1;
-  
-  return {
-    debug: (...args) => {
-      if (currentLevel <= 0) {
-        console.log(`[DEBUG] ${new Date().toISOString()} -`, ...args);
-      }
-    },
-    info: (...args) => {
-      if (currentLevel <= 1) {
-        console.log(`[INFO] ${new Date().toISOString()} -`, ...args);
-      }
-    },
-    warn: (...args) => {
-      if (currentLevel <= 2) {
-        console.warn(`[WARN] ${new Date().toISOString()} -`, ...args);
-      }
-    },
-    error: (...args) => {
-      if (currentLevel <= 3) {
-        console.error(`[ERROR] ${new Date().toISOString()} -`, ...args);
-      }
-    }
-  };
+  throw new Error("AI: 按 references/14-observability.md 实现结构化日志：统一 JSON 格式、按级别过滤、写入文件，并对敏感字段做脱敏。");
 }
 
 module.exports = { setupLogging };

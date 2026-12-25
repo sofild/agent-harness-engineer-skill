@@ -1,12 +1,10 @@
 /**
  * ============================================
- * 类型: 核心框架
+ * 类型: 教学参考（骨架）
  * 模块: tools.network_tools
- * 说明: 网络请求工具实现
- * 修改建议: 如需扩展，添加新的工具方法并注册
+ * 说明: 网络请求工具骨架（方法体为 AI 构建提示，禁止直接复制）
  * ============================================
-
-const axios = require('axios');
+ */
 
 class NetworkTools {
   constructor() {
@@ -18,7 +16,7 @@ class NetworkTools {
       },
       required: ['url']
     };
-    
+
     this.httpRequestSchema = {
       type: 'object',
       properties: {
@@ -30,65 +28,23 @@ class NetworkTools {
       required: ['url', 'method']
     };
   }
-  
+
+  /**
+   * 抓取网页内容。
+   * @param {{url: string, selector?: string}} inputData
+   * @returns {Promise<string>}
+   */
   async webFetch(inputData) {
-    const url = inputData.url;
-    const selector = inputData.selector;
-    
-    try {
-      const response = await axios.get(url, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-        },
-        timeout: 10000
-      });
-      
-      if (selector) {
-        const cheerio = require('cheerio');
-        const $ = cheerio.load(response.data);
-        const elements = $(selector);
-        return elements.map((i, el) => $(el).text()).get().join('\n');
-      }
-      
-      return response.data;
-    } catch (error) {
-      return `Error: ${error.message}`;
-    }
+    throw new Error("AI: 按 references/03-phase-tools.md 与 references/12-sandbox-advanced.md 实现网页抓取：只允许访问白名单域名，设置超时与响应大小上限，并对返回内容做截断。");
   }
-  
+
+  /**
+   * 发送 HTTP 请求。
+   * @param {{url: string, method: 'GET'|'POST'|'PUT'|'DELETE', headers?: object, body?: string}} inputData
+   * @returns {Promise<{status: number, headers: object, body: any}>}
+   */
   async httpRequest(inputData) {
-    const url = inputData.url;
-    const method = inputData.method || 'GET';
-    const headers = inputData.headers || {};
-    const body = inputData.body;
-    
-    try {
-      let response;
-      switch (method) {
-        case 'GET':
-          response = await axios.get(url, { headers, timeout: 10000 });
-          break;
-        case 'POST':
-          response = await axios.post(url, body, { headers, timeout: 10000 });
-          break;
-        case 'PUT':
-          response = await axios.put(url, body, { headers, timeout: 10000 });
-          break;
-        case 'DELETE':
-          response = await axios.delete(url, { headers, timeout: 10000 });
-          break;
-        default:
-          return { error: `Unsupported method: ${method}` };
-      }
-      
-      return {
-        status: response.status,
-        headers: response.headers,
-        body: response.data
-      };
-    } catch (error) {
-      return { error: error.message };
-    }
+    throw new Error("AI: 实现带域名白名单、超时与大小限制的 HTTP 请求；失败时按 references/08-core-concepts.md 的 ErrorKind 分类返回。");
   }
 }
 

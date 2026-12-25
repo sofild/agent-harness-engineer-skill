@@ -33,7 +33,7 @@ v4 升级: 融合 2026 年 Loop Engineering 九大技术
    - HotConfigSource (v4 新增: 技术8)
    - OptimizableNode 注册表 (v4 新增: 技术6)
 3. AgentCore.run() - 增强主循环 (AsyncGenerator[AgentEvent, None]):
-   a. 保留 while True + 7 个 Continue 站点
+   a. 保留 while True + 8 个 Continue 站点
    b. 前置检查: 暂停信号 → 热修改 → 动态断点 → 轮次上限 → 会话超时
    c. 耐久执行检查点 (每 N 步)
    d. 调用 LLM (流式, 双重超时: turn_level + session_level)
@@ -42,7 +42,7 @@ v4 升级: 融合 2026 年 Loop Engineering 九大技术
       - 工具执行 (分区调度: 只读并发, 写入串行)
       - 行动后审计 (safety_guard.post_action_audit)
    f. 处理纯文本: Stop Hook 检查
-   g. 7 个 Continue 站点错误恢复
+   g. 8 个 Continue 站点错误恢复
 4. 辅助方法:
    - _save_checkpoint() → 耐久执行检查点
    - _hot_config_changed() / _reload_loop_config() → 热修改
@@ -435,7 +435,7 @@ class AgentCore:
     架构约束:
       - 状态: 单一 AgentRunState 实例, 伪不可变 (continue 站点必须整体重新赋值)
       - 输出: AsyncGenerator[AgentEvent, None] — 每个中间状态作为一个事件 yield
-      - 恢复: 7个 continue 站点覆盖所有已知失败模式
+      - 恢复: 8个 continue 站点覆盖所有已知失败模式
       - 日志: SessionEventLog 以 append-only JSONL 持久化, WAL-before-yield
       - 配置: 支持从 LoopConfig 声明式加载循环策略
       - 护栏: SafetyGuardLoop 包裹每个行动
@@ -484,7 +484,7 @@ class AgentCore:
     #          d. CONTINUE-SITE-7: 正常工具执行完成
     #       6. 处理纯文本: Stop Hook 检查
     #
-    #     错误恢复 (7 个 Continue 站点):
+    #     错误恢复 (8 个 Continue 站点):
     #       - CONTINUE-SITE-1: ContextTooLong → emergency_snip
     #       - CONTINUE-SITE-2: PromptTooLong → reactive_compact / aggressive_snip
     #       - CONTINUE-SITE-3: MaxOutputTokens → 追加 continue prompt
@@ -492,6 +492,7 @@ class AgentCore:
     #       - CONTINUE-SITE-5: StopHook → EXTRA_TURN
     #       - CONTINUE-SITE-6: ImageTooLarge → 移除问题媒体
     #       - CONTINUE-SITE-7: ToolExecution → 正常循环 (重置 consecutive_errors)
+    #       - CONTINUE-SITE-8: VerificationFailure → 注入 Verifier 反馈重试 (连续 3 次失败升级 replan / human_required)
     #     """
     #     pass
 
